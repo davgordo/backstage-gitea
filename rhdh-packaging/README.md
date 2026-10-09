@@ -14,6 +14,25 @@ All three packages have `@backstage/*` dependencies migrated to `peerDependencie
 Published versions use the suffix `-rhdh.<target-version>.<revision>` to make
 their intended RHDH runtime and custom packaging revision explicit.
 
+## Verified compatibility release: 0.1.0-rhdh.1.10.1.3
+
+Published on 2026-10-09 from [source commit b4ecbb2](https://github.com/davgordo/backstage-gitea/commit/b4ecbb2).
+This revision preserves the Gitea branch during `catalog:register` URL resolution
+by supplying a relative catalog path in opted-in templates when no explicit path exists.
+
+- Package: `@nusun/plugin-catalog-backend-module-gitea-github-compat-dynamic@0.1.0-rhdh.1.10.1.3`
+- [Registry tarball](https://gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/%40nusun%2Fplugin-catalog-backend-module-gitea-github-compat-dynamic/-/0.1.0-rhdh.1.10.1.3/plugin-catalog-backend-module-gitea-github-compat-dynamic-0.1.0-rhdh.1.10.1.3.tgz)
+- Integrity: `sha256-Fqh1rmZkYQBJbxIdsQxBeRm02aK3jlurCiAqNHvGP3s=`
+- SHA-256 (hex): `16a875ae66646100496f121db10c417919b4d9a2b78e5bab0a202a347bc63f7b`
+- Validation: 15 tests across 2 suites, lint, and build passed under Node.js 24.21.0.
+  The existing publishing pipeline fetched and verified package identity and structure;
+  an independent registry fetch matched the built tarball byte-for-byte.
+- Catalog `0.1.10-rhdh.1.10.1.1` and scaffolder `0.2.19-rhdh.1.10.1.7` were reused unchanged.
+- [GitOps PR #10](https://github.com/nusun-lab/platform-components/pull/10) changes only
+  the compatibility package URL and integrity; both YAML layers were parsed and all
+  unrelated settings checked for equality. Merge and normal portal reconciliation/rollout
+  remain pending. No cluster deployment or Domain golden-path rerun was performed.
+
 ## Directory Layout
 
 ```
