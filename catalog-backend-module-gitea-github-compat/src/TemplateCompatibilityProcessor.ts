@@ -49,6 +49,18 @@ export class TemplateCompatibilityProcessor implements CatalogProcessor {
     if (entity.kind !== 'Template' || entity.metadata.annotations?.[this.config.annotation] !== 'true') return entity;
     const copy = structuredClone(entity);
     visit(copy.spec, this.config.allowedHosts);
+    const steps = copy.spec?.steps;
+    if (Array.isArray(steps)) {
+      for (const step of steps) {
+        if (!step || typeof step !== 'object' || Array.isArray(step) || step.action !== 'catalog:register') continue;
+        const input = step.input;
+        if (input && typeof input === 'object' && !Array.isArray(input) &&
+            'repoContentsUrl' in input && !('catalogInfoPath' in input)) {
+          // An absolute path makes generic SCM parsing drop the Gitea branch.
+          input.catalogInfoPath = 'catalog-info.yaml';
+        }
+      }
+    }
     return copy;
   }
 }

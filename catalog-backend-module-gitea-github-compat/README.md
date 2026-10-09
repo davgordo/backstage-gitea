@@ -33,4 +33,10 @@ Templates must be `kind: Template` and carry `backstage-gitea.io/github-compatib
 
 It also maps configured `RepoUrlPicker.ui:options.allowedHosts` entries and structured `repoUrl` values containing `owner` and `repo`. Descriptions, source annotations, documentation URLs, icons, and other public GitHub links are untouched. The mutation is deterministic and idempotent.
 
+For opted-in Templates, `catalog:register` steps using `repoContentsUrl` receive
+`catalogInfoPath: catalog-info.yaml` when no explicit path is present. The relative
+path preserves `/src/branch/main/` (or another branch) during Backstage URL
+resolution. Explicit paths and other registration methods are unchanged. This
+adapts canonical CF-IDP templates without modifying or forking them.
+
 `publish:gitea:pull-request` guarantees `remoteUrl`, `pullRequestNumber`, and `targetBranchName`, retaining `pullRequestUrl` as an equal compatibility alias. Git author fields and `draft` are accepted compatibility no-ops; `forceFork` is rejected/not exposed.

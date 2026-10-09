@@ -42,6 +42,63 @@ function template(marked = true): Entity {
 }
 
 describe('TemplateCompatibilityProcessor', () => {
+  const registration = {
+    id: 'register', action: 'catalog:register',
+    input: { repoContentsUrl: '${{ steps.publish.output.repoContentsUrl }}' },
+  };
+
+  it('preserves the Gitea branch when resolving the default catalog registration URL', async () => {
+    const entity = template();
+    (entity.spec as any).steps.push(structuredClone(registration));
+    const once = await processor.preProcessEntity(entity);
+    const input = (once.spec as any).steps.at(-1).input;
+    expect(input).toEqual({ ...registration.input, catalogInfoPath: 'catalog-info.yaml' });
+    const integrations = ScmIntegrations.fromConfig(new ConfigReader({
+      integrations: { gitea: [{ host: 'gitea.apps.cluster.lab.nusun.us' }] },
+    }));
+    const base = 'https://gitea.apps.cluster.lab.nusun.us/agent/agent-domain/src/branch/main/';
+    expect(integrations.resolveUrl({ base, url: '/catalog-info.yaml' })).toBe(
+      'https://gitea.apps.cluster.lab.nusun.us/agent/agent-domain/src/branch/catalog-info.yaml',
+    );
+    expect(integrations.resolveUrl({ base, url: input.catalogInfoPath })).toBe(
+      `${base}catalog-info.yaml`,
+    );
+    expect(await processor.preProcessEntity(once)).toEqual(once);
+    expect((entity.spec as any).steps.at(-1)).toEqual(registration);
+  });
+
+  it.each(['/catalog-info.yaml', 'custom/catalog.yaml', '${{ parameters.catalogInfoPath }}', ''])('preserves explicit catalogInfoPath %p', async catalogInfoPath => {
+    const entity = template();
+    const step = { ...registration, input: { ...registration.input, catalogInfoPath } };
+    (entity.spec as any).steps.push(step);
+    const result = await processor.preProcessEntity(entity);
+    expect((result.spec as any).steps.at(-1)).toEqual(step);
+  });
+
+  it('leaves unmarked direct Gitea registration unchanged', async () => {
+    const entity = template(false);
+    (entity.spec as any).steps = [
+      { id: 'publish', action: 'publish:gitea' }, registration,
+    ];
+    expect(await processor.preProcessEntity(entity)).toBe(entity);
+    expect((entity.spec as any).steps[1].input).not.toHaveProperty('catalogInfoPath');
+  });
+
+  it('leaves other registration methods and non-step objects unchanged', async () => {
+    const entity = template();
+    const steps = [
+      { action: 'catalog:register', input: { catalogInfoUrl: '${{ parameters.catalogInfoUrl }}' } },
+      { action: 'catalog:register', input: { entities: [] } },
+      { action: 'catalog:register' },
+      { action: 'debug:log', input: registration.input },
+    ];
+    (entity.spec as any).steps = steps;
+    (entity.spec as any).output = registration;
+    const result = await processor.preProcessEntity(entity);
+    expect(result.spec?.steps).toEqual(steps);
+    expect(result.spec?.output).toEqual(registration);
+  });
+
   it('leaves unmarked templates and non-templates unchanged', async () => {
     const unmarked = template(false);
     expect(await processor.preProcessEntity(unmarked)).toBe(unmarked);
@@ -89,7 +146,13 @@ describe('TemplateCompatibilityProcessor', () => {
     expect((result.spec as any).steps.map((step: any) => step.action)).toEqual([
       'publish:gitea',
       'publish:gitea:pull-request',
+      'catalog:register',
     ]);
+    expect((result.spec as any).steps[2].input).toEqual({
+      repoContentsUrl: '${{ steps.publish.output.repoContentsUrl }}',
+      catalogInfoPath: 'catalog-info.yaml',
+    });
+    expect(await processor.preProcessEntity(result)).toEqual(result);
   });
   it('maps every referenced step output to a registered Gitea action output', async () => {
     const result = await processor.preProcessEntity(template());
