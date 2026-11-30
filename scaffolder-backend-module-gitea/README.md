@@ -182,7 +182,7 @@ collaborators:
     access: admin
 ```
 
-`access: owner/team-name` attaches that organization team to the new repository with admin access. `access: username` adds the user as an admin repository collaborator, unless the username is the repository owner. Team access is supported only when the repository owner is an organization. Team names are resolved from the Gitea organization teams API by name or slug.
+`access: owner/team-name` attaches an existing organization team with repository admin access. `access: username` adds the user as an admin repository collaborator, unless the username is the repository owner. Team names are resolved within the repository owner's organization by name or slug. Configure the team before using it in a template. Its code and pull request permissions must match the requested access, and admin access requires a repository-wide admin team. The action reports incompatible permissions without changing the team's organization-wide settings.
 
 Permission values are normalized before calling Gitea:
 
@@ -370,3 +370,17 @@ The following parameters are accepted for GitHub API parity but are **not suppor
     requiredCommitSigning: true
     protectEnforceAdmins: true
 ```
+
+### Signing managed webhooks
+
+The backend can supply a signing key for repository webhooks when the SCM
+host, repository owner, and receiver hostname match a trusted rule. Configure
+`scaffolder.gitea.webhookSigning` as a list. Each rule requires `scmHost`,
+`owner`, `receiverHostnamePattern`, and `secret`. Use the platform's secret
+provider for the key. Keep the receiver pattern scoped to hostnames that
+are exclusively managed by the platform.
+
+A matching webhook uses the backend's SCM identity and an HTTPS JSON
+receiver at the origin root. Template-provided credentials, signing keys,
+and insecure TLS are rejected for matching receivers. The key is passed
+only to Gitea and is absent from task inputs, output, and log messages.

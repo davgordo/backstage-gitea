@@ -16,6 +16,8 @@
 
 import { createTemplateAction } from '@backstage/plugin-scaffolder-node';
 import { ScmIntegrationRegistry } from '@backstage/integration';
+import { InputError } from '@backstage/errors';
+import { Config } from '@backstage/config';
 import { z } from 'zod';
 import { createGiteaClient } from './giteaClient';
 
@@ -42,6 +44,7 @@ type Input = z.infer<typeof schema>;
 
 type Options = {
   integrations: ScmIntegrationRegistry;
+  config?: Config;
 };
 
 /**
@@ -53,6 +56,14 @@ type Options = {
  */
 type WebhookOutput = { hookId?: number; hookUrl?: string };
 export function createGiteaWebhookAction(options: Options) {
+  const signingRules = (
+    options.config?.getOptionalConfigArray('scaffolder.gitea.webhookSigning') ?? []
+  ).map(rule => ({
+    scmHost: rule.getString('scmHost').toLowerCase(),
+    owner: rule.getString('owner').toLowerCase(),
+    receiver: new RegExp(`^(?:${rule.getString('receiverHostnamePattern')})$`),
+    secret: rule.getString('secret'),
+  }));
   return createTemplateAction({
     id: 'gitea:webhook',
     description: 'Creates a repository webhook in Gitea',
@@ -69,6 +80,19 @@ export function createGiteaWebhookAction(options: Options) {
         integrations: options.integrations,
         token: input.token,
       });
+      const target = new URL(input.webhookUrl);
+      const signingRule = signingRules.find(rule =>
+        rule.scmHost === repo.host.toLowerCase() &&
+        rule.owner === repo.owner.toLowerCase() &&
+        rule.receiver.test(target.hostname),
+      );
+      if (signingRule && (
+        target.protocol !== 'https:' || target.port || target.username || target.password ||
+        target.pathname !== '/' || target.search || target.hash || input.insecureSsl ||
+        input.contentType !== 'json' || input.webhookSecret !== undefined || input.token !== undefined
+      )) {
+        throw new InputError('Managed signed webhooks require the default authenticated SCM integration and a verified HTTPS JSON receiver.');
+      }
 
       const body = {
         type: 'gitea',
@@ -79,7 +103,7 @@ export function createGiteaWebhookAction(options: Options) {
           url: input.webhookUrl,
           content_type: input.contentType,
           http_method: input.httpMethod,
-          secret: input.webhookSecret,
+          secret: signingRule?.secret ?? input.webhookSecret,
           insecure_ssl: input.insecureSsl ? '1' : '0',
         },
       };

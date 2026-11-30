@@ -46,7 +46,7 @@ export const giteaModule = createBackendModule({
             integrations,
             config,
           }),
-          createGiteaWebhookAction({ integrations }),
+          createGiteaWebhookAction({ integrations, config }),
           createGiteaPullRequestAction({ integrations }),
           createGiteaBranchProtectionAction({ integrations }),
         );

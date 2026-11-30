@@ -35,6 +35,8 @@ export type GiteaTeam = {
   id: number;
   name: string;
   slug?: string;
+  permission: GiteaPermission | 'none' | 'owner';
+  units_map?: Record<string, GiteaPermission | 'none' | 'owner'>;
 };
 
 export type GiteaBatchFileOperation =
@@ -254,15 +256,6 @@ export class GiteaClient {
     );
   }
 
-  async updateTeamPermission(
-    teamId: number,
-    permission: GiteaPermission,
-  ): Promise<void> {
-    await this.request(`/teams/${teamId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ permission }),
-    });
-  }
 }
 
 export function createGiteaClient(options: CreateGiteaClientOptions): {

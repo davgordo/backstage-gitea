@@ -442,11 +442,18 @@ async function addTeamAccess(options: {
     );
   }
 
-  try {
-    await client.updateTeamPermission(giteaTeam.id, permission);
-  } catch (e) {
-    throw new Error(
-      `Failed to apply ${operation} for repository ${owner}/${repo}: could not update team '${team}' to requested permission '${requestedAccess}' (${permission}), ${e.message}`,
+  // GitHub collaborator access maps to both Gitea code and pull request units.
+  // Repository administration also requires the team's repository-wide admin role.
+  const units = giteaTeam.units_map;
+  const codeAccess = units ? units['repo.code'] : giteaTeam.permission;
+  const pullAccess = units ? units['repo.pulls'] : giteaTeam.permission;
+  const repositoryAccess = giteaTeam.permission;
+  const compatibleRepositoryAccess =
+    repositoryAccess === permission ||
+    (repositoryAccess === 'none' && permission !== 'admin');
+  if (!compatibleRepositoryAccess || codeAccess !== permission || pullAccess !== permission) {
+    throw new InputError(
+      `Failed to apply ${operation} for repository ${owner}/${repo}: team '${team}' must already provide '${requestedAccess}' (${permission}); repository access is '${repositoryAccess}', code access is '${codeAccess ?? 'none'}', and pull request access is '${pullAccess ?? 'none'}'`,
     );
   }
 
