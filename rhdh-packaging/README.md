@@ -1,222 +1,114 @@
-# RHDH Packaging
+# Gitea suite for Red Hat Developer Hub
 
-Packages the upstream Gitea catalog provider without behavioral changes, enhanced scaffolder module, and GitHub-authored Template compatibility module as **RHDH dynamic plugins** and publishes them to the `@${GITEA_NPM_SCOPE}` Gitea npm registry.
+Use [dynamic-plugins.yaml](dynamic-plugins.yaml) as the installation manifest.
+It pins the three public lab npm downloads and SHA-256 integrity values. The
+registry must be reachable and trusted by the installer. To mirror the same
+archives, copy the bytes and change only their download URLs in deployment
+configuration. A rebuild for a different scope or registry changes metadata
+and requires its own immutable versions and verified integrity values.
 
-## Build versions
+## Release ledger
 
-See [CF-IDP configuration and qualification](catalog/qualification.md) for the exact tested prerelease packages, migration and recovery.
+The build line targets Backstage 1.49.4 from RHDH 1.10.1. Loading was verified
+on RHDH 1.10.8, image ID `sha256:08ee701f88fcc30117219d7c477cc64c13df4c1764c956956e57593ce8164a6e`.
+The version suffix identifies the build line. Recheck dependencies before
+moving to another image.
 
-| Plugin | Source | Version (RHDH 1.10.1 / Backstage 1.49.4) |
-|---|---|---|
-| `@${GITEA_NPM_SCOPE}/plugin-catalog-backend-module-gitea-dynamic` | Upstream 0.1.10 | 0.1.10-rhdh.1.10.1.1 |
-| `@${GITEA_NPM_SCOPE}/plugin-scaffolder-backend-module-gitea-dynamic` | Local custom source based on upstream 0.2.19 | 0.2.19-rhdh.1.10.1.11 |
-| `@${GITEA_NPM_SCOPE}/plugin-catalog-backend-module-gitea-github-compat-dynamic` | Local Template compatibility module | 0.1.0-rhdh.1.10.1.3 |
+| Dynamic package under `@nusun` | Version | SHA-256 of the downloaded archive |
+| --- | --- | --- |
+| plugin-catalog-backend-module-gitea-dynamic | 0.1.10-rhdh.1.10.1.1 | `2127ffdd80c4a69275352d76412a5f56419196d0ea219bd098f08caec946d466` |
+| plugin-scaffolder-backend-module-gitea-dynamic | 0.2.19-rhdh.1.10.1.11 | `9489bf42cb08a94c84b2eadc99fbbc00b061452d2ee9a7268f65800d4317a8fa` |
+| plugin-catalog-backend-module-gitea-github-compat-dynamic | 0.1.0-rhdh.1.10.1.4 | `34f3484846c716ab7f6add15b815abadfaaee277023c1d518331f810458db2b8` |
 
-All three packages have `@backstage/*` dependencies migrated to `peerDependencies` for RHDH compatibility.
-Published versions use the suffix `-rhdh.<target-version>.<revision>` to make
-their intended RHDH runtime and custom packaging revision explicit.
+Discovery packages the upstream `@backstage/plugin-catalog-backend-module-gitea@0.1.10`
+distribution unchanged. The build checks the upstream archive hash before
+staging it. The two local modules and package transformation come from
+[17827bd3af1c202a77ed37788bfe94fff1ad2fed](https://github.com/davgordo/backstage-gitea/tree/17827bd3af1c202a77ed37788bfe94fff1ad2fed).
+Use the scripts on the release review branch containing that source.
+The Scaffolder fork is based on upstream 0.2.19. Its implementation includes
+the existing-team and managed webhook changes from `76f1586`, PR selection
+from `c470829` and protected publication through `2340d1c`. The compatibility
+processor implementation remains `b4ecbb2`.
 
-## Verified compatibility release: 0.1.0-rhdh.1.10.1.3
+The three registry downloads loaded once each in a temporary backend using
+RHDH dynamic feature discovery and Roadie utilities. The action list contained
+all four Gitea actions. Compared with the [stock discovery and publisher
+tests](catalog/stock-discovery.md), all 11 discovery, 17 Scaffolder and nine
+compatibility distribution files were identical. Only repository and version
+metadata changed in the two local packages. The [paired delivery run](catalog/delivery.md)
+used earlier packages. No delivery rerun or shared portal cutover is claimed.
 
-Published on 2026-10-09 from [source commit b4ecbb2](https://github.com/davgordo/backstage-gitea/commit/b4ecbb2).
-This revision preserves the Gitea branch during `catalog:register` URL resolution
-by supplying a relative catalog path in opted-in templates when no explicit path exists.
+## Install
 
-- Package: `@nusun/plugin-catalog-backend-module-gitea-github-compat-dynamic@0.1.0-rhdh.1.10.1.3`
-- [Registry tarball](https://gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/%40nusun%2Fplugin-catalog-backend-module-gitea-github-compat-dynamic/-/0.1.0-rhdh.1.10.1.3/plugin-catalog-backend-module-gitea-github-compat-dynamic-0.1.0-rhdh.1.10.1.3.tgz)
-- Integrity: `sha256-Fqh1rmZkYQBJbxIdsQxBeRm02aK3jlurCiAqNHvGP3s=`
-- SHA-256 (hex): `16a875ae66646100496f121db10c417919b4d9a2b78e5bab0a202a347bc63f7b`
-- Validation: 15 tests across 2 suites, lint, and build passed under Node.js 24.21.0.
-  The existing publishing pipeline fetched and verified package identity and structure;
-  an independent registry fetch matched the built tarball byte-for-byte.
-- Catalog `0.1.10-rhdh.1.10.1.1` and scaffolder `0.2.19-rhdh.1.10.1.7` were reused unchanged.
-- [GitOps PR #10](https://github.com/nusun-lab/platform-components/pull/10) changes only
-  the compatibility package URL and integrity; both YAML layers were parsed and all
-  unrelated settings checked for equality. Merge and normal portal reconciliation/rollout
-  remain pending. No cluster deployment or Domain golden-path rerun was performed.
+1. Merge the three `plugins` entries into the installation's dynamic plugin
+   ConfigMap. Preserve unrelated entries and defaults. Remove older copies
+   of the same modules. Keep the installation's normal Roadie utilities for
+   CF-IDP. The deployment needs read access only.
+2. Set the [integration, allowed hosts and discovery organizations](catalog/qualification.md#application-configuration).
+   Supply credentials through the installation's secret mechanism. Enable
+   translation only for the opted-in Gitea path. Keep the GitHub default
+   installation on native actions. Check [permissions and dependencies](catalog/qualification.md#installation-contract).
+3. Ensure the installer and backend can read the same plugin root and that
+   the image resolves `p-limit` and `uuid`. On the tested image use a root
+   below `/opt/app-root/src`. Reconcile through the installation's normal
+   deployment controller. Confirm the installer verified the integrity pins.
+4. Inspect backend loader logs and `/api/scaffolder/v2/actions`. Expect
+   `publish:gitea`, `publish:gitea:pull-request`, `gitea:webhook` and
+   `gitea:branch-protection:create`. Compare an opted-in processed Template
+   with its source. Use the [smoke checks](smoke-test/README.md) on disposable
+   repositories. Verify a saved location and the finalized descriptor and
+   relative spec after a full discovery scan.
+5. For rollback restore the previous three pins and app configuration together.
+   Verify startup and source coverage again. Review any grants and hooks
+   already written to Git independently.
 
-## Directory Layout
+## Reproduce and verify
 
+Run from the repository root with a clean checkout, Git, Bash, GNU tar and
+coreutils, Node 24.22.1, npm 11.19.1, Python 3.14.10 with PyYAML and the
+tested zlib-ng 1.3.1 compatibility library. Compression differences can
+change archive hashes. The build uses committed sources and lockfiles,
+isolated staging, disabled install scripts and legacy peer resolution.
+No publishing credential is needed for the following checks.
+
+```sh
+out=$(mktemp -d)
+rhdh-packaging/scripts/build-release.sh "$out"
+python3 -B rhdh-packaging/scripts/test_registry.py
+rhdh-packaging/scripts/publish-all-plugins.sh "$out"
 ```
-rhdh-packaging/
-├── .npmrc                          # Reference template — never filled with secrets
-├── .gitignore
-├── README.md                       # this file
-├── dynamic-plugins.yaml            # Template — plugin manifest (not modified by publish script)
-├── values-rhdh.yaml                # Template — Helm values for RHDH deployment
-├── scripts/
-│   ├── prepare-package.mjs         # Shared npm package metadata transformation
-│   └── publish-all-plugins.sh      # Unified pipeline: stage → publish → validate → update config
-└── smoke-test/
-    ├── direct-gitea-template.yaml  # Direct action smoke test
-    ├── github-compat-template.yaml # GitHub-shaped mutation smoke test
-    └── skeleton/                   # Minimal workspace inputs
-```
 
-Generated artifacts (git-ignored):
-- `dist-rhdh/` — npm tarballs and SHA-256 sidecars
-- `dynamic-plugins-root/` — staged npm package directories
-- `dist-config/` — deployment-ready `values-rhdh.yaml`, `dynamic-plugins.yaml`, and `npmrc`
+The last command is read-only by default. It verifies each name, version,
+registry and backend entry point, compares downloaded bytes, and checks the
+tracked manifest. A missing archive or mismatched integrity fails the check.
 
-## Prerequisites
+## Publish a new version
 
-1. **Node.js** v24, **npm** 10+, and **yq** v4+
-2. **`.env`** file at the project root with:
-   ```env
-   GITEA_BASE_URL=https://gitea.example.com
-   GITEA_TOKEN=<your-personal-access-token>
-   GITEA_NPM_SCOPE=<your-npm-scope>
-   ```
-   `GITEA_NPM_SCOPE` is the npm scope/organization (e.g., `nusun`) used for published package names (`@$GITEA_NPM_SCOPE/...`).
+1. Bump changed modules and lockfiles together. Update their changelogs.
+   For a different stock module, update the upstream pin, source digest
+   and packaging version in the build and registry scripts. Commit before
+   building. Use the same `GITEA_BASE_URL` and `GITEA_NPM_SCOPE` for both
+   commands. Defaults target the lab registry and `nusun`.
+2. Build and review the archives first. Use a temporary npm user config
+   outside the repository with credentials scoped to the exact registry
+   path. For example, set `NPM_CONFIG_USERCONFIG` to a restricted file
+   containing the following line. Supply the referenced token only to
+   the publish step through a secret store.
 
-## Targeting a Different RHDH Version
-
-Dynamic plugin compatibility follows the complete runtime package set, not
-just the RHDH version number:
-
-```text
-RHDH version -> Backstage version -> matching upstream plugin versions
-```
-
-Do not automatically use the latest Gitea plugin releases. First identify the
-Backstage version used by the target RHDH release, then use the Gitea module
-versions contained in that exact Backstage release.
-
-For example, RHDH `1.10.1` uses Backstage `1.49.4`, which contains:
-
-| Module | Matching upstream version |
-|---|---|
-| `@backstage/plugin-catalog-backend-module-gitea` | `0.1.10` |
-| `@backstage/plugin-scaffolder-backend-module-gitea` | `0.2.19` |
-
-To target another RHDH version:
-
-1. Find the target RHDH release branch or tag in the
-   [`redhat-developer/rhdh`](https://github.com/redhat-developer/rhdh)
-   repository.
-2. Read `backstage.json` from that release to find its Backstage version.
-3. Inspect the matching Backstage tag to identify the catalog and scaffolder
-   Gitea module versions and their `@backstage/*` dependency versions.
-4. Rebase or compare the local scaffolder customizations against that upstream
-   scaffolder module version. Preserve the local actions, but review any
-   material upstream source changes before carrying them forward.
-5. Update `scaffolder-backend-module-gitea/package.json`:
-   - Set the package version to
-     `<upstream-version>-rhdh.<target-rhdh-version>.<revision>`.
-   - Align `dependencies`, `peerDependencies`, and `devDependencies` with the
-     target Backstage release.
-6. Update `CATALOG_SOURCE_VERSION` and `CATALOG_VERSION` in
-   `scripts/publish-all-plugins.sh`:
-
-   ```bash
-   CATALOG_SOURCE_VERSION="<matching-upstream-version>"
-   CATALOG_VERSION="<matching-upstream-version>-rhdh.<target-rhdh-version>.<revision>"
+   ```ini
+   //gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/:_authToken=${GITEA_TOKEN}
    ```
 
-7. Update the version table and Node.js prerequisite in this README.
-8. Run the module build, lint, and tests before publishing:
+3. With that npm configuration, run the publisher explicitly. It uses
+   the `cf-idp` dist-tag. It skips identical bytes, rejects collisions
+   and writes a candidate manifest only after all downloads match.
 
-   ```bash
-   cd scaffolder-backend-module-gitea
-   npm install --no-package-lock
-   npm run build
-   npm run lint
-   npm test -- --runInBand
+   ```sh
+   rhdh-packaging/scripts/publish-all-plugins.sh "$out" --publish
+   diff -u rhdh-packaging/dynamic-plugins.yaml "$out/dynamic-plugins.yaml"
    ```
 
-9. Run the publishing pipeline and deploy using the newly generated
-   `dist-config/` files.
-10. Run the RHDH smoke-test template against the target RHDH installation.
-
-Increment the final revision component whenever packaging, metadata, or local
-source changes require a new artifact for the same RHDH target. For example:
-
-```text
-0.2.19-rhdh.1.10.1.2 -> 0.2.19-rhdh.1.10.1.3
-```
-
-## One-Command Pipeline
-
-```bash
-cd rhdh-packaging
-./scripts/publish-all-plugins.sh
-```
-
-This runs 6 steps end-to-end:
-
-| Step | Action |
-|---|---|
-| **A) Stage catalog** | Fetch from npmjs and stage as an RHDH-compatible npm package |
-| **B) Stage scaffolder** | Build from local source and stage as an RHDH-compatible npm package |
-| **C) Stage compatibility** | Build the local Template processor catalog module |
-| **D) Publish** | Push all three as `@${GITEA_NPM_SCOPE}/*-dynamic` to the Gitea npm registry (skips if already published) |
-| **E) Validate** | Fetch back from registry, strictly verify package identity and structure, and compute integrity |
-| **F) Generate config** | Render versions, SHA-256 hashes, registry URLs, and deployment npm credentials into `dist-config/` |
-
-All three plugins pass through the same package-staging function. The pipeline
-creates standard npm packages directly; it does not construct and re-extract
-intermediate RHDH tarballs.
-
-## Deploying to RHDH
-
-### 1. Create the npmrc secret
-
-```bash
-# First, generate the config by running the publish script
-cd rhdh-packaging && ./scripts/publish-all-plugins.sh
-
-# Then create the secret from the generated npmrc
-kubectl create secret generic rhdh-npm-scope \
-  --from-literal=npmrc="$(cat rhdh-packaging/dist-config/npmrc)" \
-  -n rhdh
-```
-
-### 2. Create the Gitea token secret
-
-```bash
-kubectl create secret generic rhdh-gitea-secrets \
-  --from-literal=GITEA_TOKEN=<your-personal-access-token> \
-  -n rhdh
-```
-
-The token needs `repo` and `webhook` scopes.
-
-### 3. Deploy with Helm
-
-Use the **generated** config from `dist-config/`, not the templates:
-
-```bash
-helm upgrade --install rhdh redhat-developer-hub/rhdh \
-  -f rhdh-packaging/dist-config/values-rhdh.yaml
-```
-
-**Before deploying**, edit `dist-config/values-rhdh.yaml` to replace `<GITEA_HOST>` in the embedded app-config section with your Gitea hostname.
-
-### 4. Smoke test
-
-Import both `smoke-test/direct-gitea-template.yaml` and `smoke-test/github-compat-template.yaml` into RHDH. Follow `smoke-test/README.md` to verify direct actions and processed GitHub-shaped actions.
-
-## Gitea Configuration
-
-The **generated** `dist-config/values-rhdh.yaml` includes app config for the Gitea integration.
-After running the publish script, edit the generated file to replace `<GITEA_HOST>` with your actual Gitea hostname:
-
-```yaml
-integrations:
-  gitea:
-    - host: gitea.example.com
-      baseUrl: https://gitea.example.com
-      apiBaseUrl: https://gitea.example.com/api/v1
-      # Backstage treats password without username as a Gitea HTTP token.
-      password: ${GITEA_TOKEN}
-```
-
-The original templates (`values-rhdh.yaml`, `dynamic-plugins.yaml`) are never modified by the publish script.
-
-## Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| `E409` on publish | Version already exists on registry — rerun to confirm, or bump version |
-| Integrity mismatch in RHDH | Re-run `publish-all-plugins.sh` to regenerate `dist-config/` files |
-| Network timeout during publish | Re-run the script from the same directory |
+4. Review expected differences, replace the tracked manifest with the
+   verified output, update this ledger, and rerun the read-only check.
+   Remove temporary credentials. Never overwrite an existing version or
+   adopt a different hash merely to resolve a collision.

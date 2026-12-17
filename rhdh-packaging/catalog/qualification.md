@@ -3,13 +3,13 @@
 [Templates #73](https://github.com/contract-first-idp/software-templates/pull/73)
 at `b63ae5f14c2ab9b34c44b60b5f29da858f4d9049` and
 [charts #34](https://github.com/contract-first-idp/developer-charts/pull/34)
-at `cbd0e6b53d47fa10d580b18736bc2e012a0f4c6c` were the final inputs.
+at `cbd0e6b53d47fa10d580b18736bc2e012a0f4c6c` were the historical delivery inputs.
 The template Git tree was `3e3547b40a0f615bbe10bcc761aba078ed909b7d`,
 including skeleton tree `36da933a88a386111c746b56c21533989288a560`.
 Use the entire tree. The seven Template specs read from GitHub matched source.
 The Gitea processor translates only opted-in Templates at ingestion.
 
-See the [historical dual-provider delivery record](delivery.md), [stock discovery comparison](stock-discovery.md) and [current RHDH manifest](qualification-plugins.yaml).
+See the [historical dual-provider delivery record](delivery.md), [stock discovery comparison](stock-discovery.md) and [current RHDH manifest](../dynamic-plugins.yaml).
 
 ## Installation contract
 
@@ -37,16 +37,23 @@ See the [historical dual-provider delivery record](delivery.md), [stock discover
   the 1.49.4 Backstage plugin set, Node 24.22.1, integration 2.0.0,
   catalog backend 3.5.1, Scaffolder 3.3.1 and Roadie utils 4.1.2.
 
+### Historical stock and publisher test packages
+
+For current installation use the [release ledger](../README.md). These versions
+identify the earlier runs and remain useful for reproducing the evidence.
+
 | Module | Source | Tested package version | SHA-256 |
 |---|---|---|---|
 | Discovery | npm `@backstage/plugin-catalog-backend-module-gitea@0.1.10` | 0.1.10-rhdh.1.10.1.1 | `2127ffdd80c4a69275352d76412a5f56419196d0ea219bd098f08caec946d466` |
 | Scaffolder | `2340d1cd01c926e18413436d69ed7d1fbcf9217d` | 0.2.19-rhdh.1.10.1.11.qual.2340d1c | `26e2c762384804c0da98cfa16914fea6596624d6a455473feacfdf666043fe64` |
 | Compatibility | `b4ecbb2ac7a4c0340a4a94ef63992154eb0e462a` | 0.1.0-rhdh.1.10.1.3 | `16a875ae66646100496f121db10c417919b4d9a2b78e5bab0a202a347bc63f7b` |
 
-The lab serves the unchanged discovery and compatibility packages from its
-npm registry and the Scaffolder prerelease from its generic registry. Use
-the URLs and base64 SHA-256 integrities in the manifest. The [earlier package
-ledger](https://github.com/davgordo/backstage-gitea/blob/42c0e3e39ae54c1b77e621fee66ce263f9e9ce61/rhdh-packaging/catalog/qualification.md) identifies the separate delivery run.
+The [historical manifest](https://github.com/davgordo/backstage-gitea/blob/38745e2c07290671c9c59b4e44ded571bc8ef1ee/rhdh-packaging/catalog/qualification-plugins.yaml)
+identifies the stock discovery and publisher checks. The [paired delivery
+ledger](https://github.com/davgordo/backstage-gitea/blob/42c0e3e39ae54c1b77e621fee66ce263f9e9ce61/rhdh-packaging/catalog/qualification.md)
+identifies the earlier application run.
+
+### Application configuration
 
 Example application config follows. Repeat the provider entry with a unique
 key for each organization needed for recovery, including the organization
@@ -171,19 +178,7 @@ the protection request, the operator must reconcile the rule directly.
 
 ## Clean package replay
 
-Use a full Git clone with the qualification commit reachable. From the root run
-
-```sh
-bash rhdh-packaging/scripts/reproduce-qualification.sh /tmp/cfidp-artifacts
-```
-
-Use an empty destination. Tested on Linux with Node 24.22.1, npm 11.19.1,
-Python 3.14.10 and zlib-ng 1.3.1 in compatibility mode. The script checks
-out the pinned code, uses npm ci with legacy peer resolution and lifecycle
-scripts disabled, runs both module test suites and builds,
-checks the upstream tarball and compares all three resulting SHA-256
-values. It restores the original npm archives' file modes and gzip
-encoding. A different compressor can change integrity even with identical tar
-contents. Keep the exact registry bytes for installation. No registry writes
-or secrets are needed. The original Scaffolder build used a no-save install
-after a lock failure. The final lock was regenerated in an empty directory.
+Follow the [current release procedure](../README.md). For the earlier
+qualification archives only, use the [original instructions pinned to
+38745e2](https://github.com/davgordo/backstage-gitea/blob/38745e2c07290671c9c59b4e44ded571bc8ef1ee/rhdh-packaging/catalog/qualification.md#clean-package-replay)
+from a checkout of that commit.

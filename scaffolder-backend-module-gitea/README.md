@@ -9,24 +9,12 @@ This module provides Backstage scaffolder actions for Gitea:
 
 ## Getting started
 
-To use this action, you will have to add the package using the following command to be executed at the root of your backstage project:
+Use the [RHDH installation guide](../rhdh-packaging/README.md) for the
+packaged fork. For a source backend, [resolve the local workspace](../README.md#direct-backstage-usage)
+before importing the module. The upstream npm package has the same source
+name and lacks the additional actions.
 
-```bash
-yarn --cwd packages/backend add @backstage/plugin-scaffolder-backend-module-gitea
-```
-
-Alternatively, if you use the new backend system, then register it like this:
-
-```typescript
-// packages/backend/src/index.ts
-backend.add(import('@backstage/plugin-scaffolder-backend-module-gitea'));
-```
-
-Configure the action (if not yet done):
-(you can check the [docs](https://backstage.io/docs/features/software-templates/writing-custom-actions#registering-custom-actions) to see all options):
-
-Before to create a template, include to your `app-config.yaml` file the
-gitea host and credentials under the `integrations:` section
+Configure the integration in `app-config.yaml`.
 
 ```yaml
 integrations:
@@ -227,6 +215,8 @@ Permission values are normalized before calling Gitea:
       - user: noah
         access: admin
 ```
+
+For optional protected publishers, see [matching, grant and failure recovery](../rhdh-packaging/catalog/qualification.md#optional-protected-push-team).
 
 ### `gitea:webhook`
 

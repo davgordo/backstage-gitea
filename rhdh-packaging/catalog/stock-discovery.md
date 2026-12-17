@@ -27,7 +27,7 @@ was tested separately after the lifecycle comparison.
   and one Gitea Scaffolder. Checked package integrity, installed files and
   `./dist/index.cjs.js`. All 11 discovery distribution files matched upstream
   npm 0.1.10 (archive SHA-256 `e61977e43d206f043c70d1be8c6d63a0c6c4bf4b356e6c071699a1e4472427e9`).
-  The [current ledger](qualification.md) records the stock package, compatibility
+  The [historical ledger](qualification.md#historical-stock-and-publisher-test-packages) records the stock package, compatibility
   and replacement Scaffolder digests.
 * One service identity throughout the isolated org `cfstockq`. Provider
   `gitea-provider:fixture` read `main`, path `catalog-info.yaml`, 12 s frequency,

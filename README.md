@@ -158,49 +158,23 @@ See the [compatibility module documentation](catalog-backend-module-gitea-github
 
 ## Red Hat Developer Hub dynamic plugins
 
-The repository includes an end-to-end packaging pipeline for Red Hat Developer Hub.
-
-It produces three dynamic plugins:
-
-1. The standard Gitea catalog backend module.
-2. The enhanced Gitea scaffolder backend module.
-3. The GitHub-template compatibility catalog module.
-
-The pipeline:
-
-* Builds or stages each plugin.
-* Converts Backstage dependencies for RHDH dynamic-plugin loading.
-* Publishes the packages to a Gitea npm registry.
-* Fetches them back to validate package identity and integrity.
-* Generates deployment-ready plugin and Helm configuration.
-* Records package versions and SHA-256 integrity values.
-
-```bash
-cd rhdh-packaging
-
-# Reads GITEA_BASE_URL, GITEA_TOKEN, and GITEA_NPM_SCOPE
-# from the repository-level .env file.
-./scripts/publish-all-plugins.sh
-```
-
-Generated deployment configuration is written under:
-
-```text
-rhdh-packaging/dist-config/
-```
-
-Dynamic-plugin packages must be built for the exact Backstage version used by the target RHDH release. Do not assume that the latest upstream Gitea modules are compatible with an older RHDH runtime.
-
-See [RHDH packaging](rhdh-packaging/README.md) for version alignment, publishing, deployment, and smoke-test instructions.
+Install the three entries in the [Developer Hub manifest](rhdh-packaging/dynamic-plugins.yaml).
+They package stock discovery, the enhanced Scaffolder and the opt-in compatibility
+processor. Follow the [release and installation guide](rhdh-packaging/README.md)
+for package provenance, verification and configuration.
 
 ## Direct Backstage usage
 
-For a standard Backstage backend using the new backend system:
+For a source build, include the local module directories in your Backstage
+workspace and resolve backend imports to those workspaces. Installing the
+upstream implementation from the public registry alone omits the
+custom actions. Verify dependency resolution before starting the backend.
+Register each module once, including stock discovery if needed.
 
 ```typescript
-backend.add(
-  import('@backstage/plugin-scaffolder-backend-module-gitea'),
-);
+backend.add(import('@backstage/plugin-catalog-backend-module-gitea'));
+backend.add(import('@backstage/plugin-scaffolder-backend-module-gitea'));
+backend.add(import('@backstage/plugin-catalog-backend-module-gitea-github-compat'));
 ```
 
 Configure the Gitea integration:
