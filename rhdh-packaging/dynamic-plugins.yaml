@@ -1,19 +1,10 @@
 plugins:
-  - package: 'https://gitea.example.com/api/packages/<scope>/npm/%40<scope>%2Fplugin-catalog-backend-module-gitea-dynamic/-/<catalog_version>/plugin-catalog-backend-module-gitea-dynamic-<catalog_version>.tgz'
-    disabled: false
-    integrity: 'sha256-<catalog_hash>'
-    pluginConfig:
-      dynamicPlugins:
-        frontend: {}
-  - package: 'https://gitea.example.com/api/packages/<scope>/npm/%40<scope>%2Fplugin-scaffolder-backend-module-gitea-dynamic/-/<scaffolder_version>/plugin-scaffolder-backend-module-gitea-dynamic-<scaffolder_version>.tgz'
-    disabled: false
-    integrity: 'sha256-<scaffolder_hash>'
-    pluginConfig:
-      dynamicPlugins:
-        frontend: {}
-  - package: 'https://gitea.example.com/api/packages/<scope>/npm/%40<scope>%2Fplugin-catalog-backend-module-gitea-github-compat-dynamic/-/<compat_version>/plugin-catalog-backend-module-gitea-github-compat-dynamic-<compat_version>.tgz'
-    disabled: false
-    integrity: 'sha256-<compat_hash>'
-    pluginConfig:
-      dynamicPlugins:
-        frontend: {}
+- package: https://gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/%40nusun%2Fplugin-catalog-backend-module-gitea-dynamic/-/0.1.10-rhdh.1.10.1.1/plugin-catalog-backend-module-gitea-dynamic-0.1.10-rhdh.1.10.1.1.tgz
+  integrity: sha256-ISf/3YDEppJ1NS12QSpfVkGRltDqIZvQmPCMrslG1GY=
+  disabled: false
+- package: https://gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/%40nusun%2Fplugin-scaffolder-backend-module-gitea-dynamic/-/0.2.19-rhdh.1.10.1.11/plugin-scaffolder-backend-module-gitea-dynamic-0.2.19-rhdh.1.10.1.11.tgz
+  integrity: sha256-lIm/QssIqUyEsurcmfu8ALBhRS0u6acmj2WADUMXqPo=
+  disabled: false
+- package: https://gitea.apps.cluster.lab.nusun.us/api/packages/nusun/npm/%40nusun%2Fplugin-catalog-backend-module-gitea-github-compat-dynamic/-/0.1.0-rhdh.1.10.1.4/plugin-catalog-backend-module-gitea-github-compat-dynamic-0.1.0-rhdh.1.10.1.4.tgz
+  integrity: sha256-NPNISEbHFqt/at0VuBWrrfqu4ncCPB1RgzH4EEWNsrg=
+  disabled: false

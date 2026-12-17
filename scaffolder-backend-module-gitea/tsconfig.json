@@ -1,6 +1,7 @@
 {
   "extends": "@backstage/cli/config/tsconfig.json",
   "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.ts"],
   "compilerOptions": {
     "outDir": "dist-types",
     "declaration": true,

@@ -9,24 +9,12 @@ This module provides Backstage scaffolder actions for Gitea:
 
 ## Getting started
 
-To use this action, you will have to add the package using the following command to be executed at the root of your backstage project:
+Use the [RHDH installation guide](../rhdh-packaging/README.md) for the
+packaged fork. For a source backend, [resolve the local workspace](../README.md#direct-backstage-usage)
+before importing the module. The upstream npm package has the same source
+name and lacks the additional actions.
 
-```bash
-yarn --cwd packages/backend add @backstage/plugin-scaffolder-backend-module-gitea
-```
-
-Alternatively, if you use the new backend system, then register it like this:
-
-```typescript
-// packages/backend/src/index.ts
-backend.add(import('@backstage/plugin-scaffolder-backend-module-gitea'));
-```
-
-Configure the action (if not yet done):
-(you can check the [docs](https://backstage.io/docs/features/software-templates/writing-custom-actions#registering-custom-actions) to see all options):
-
-Before to create a template, include to your `app-config.yaml` file the
-gitea host and credentials under the `integrations:` section
+Configure the integration in `app-config.yaml`.
 
 ```yaml
 integrations:
@@ -182,7 +170,7 @@ collaborators:
     access: admin
 ```
 
-`access: owner/team-name` attaches that organization team to the new repository with admin access. `access: username` adds the user as an admin repository collaborator, unless the username is the repository owner. Team access is supported only when the repository owner is an organization. Team names are resolved from the Gitea organization teams API by name or slug.
+`access: owner/team-name` attaches an existing organization team with repository admin access. `access: username` adds the user as an admin repository collaborator, unless the username is the repository owner. Team names are resolved within the repository owner's organization by name or slug. Configure the team before using it in a template. Its code and pull request permissions must match the requested access, and admin access requires a repository-wide admin team. The action reports incompatible permissions without changing the team's organization-wide settings.
 
 Permission values are normalized before calling Gitea:
 
@@ -227,6 +215,8 @@ Permission values are normalized before calling Gitea:
       - user: noah
         access: admin
 ```
+
+For optional protected publishers, see [matching, grant and failure recovery](../rhdh-packaging/catalog/qualification.md#optional-protected-push-team).
 
 ### `gitea:webhook`
 
@@ -370,3 +360,17 @@ The following parameters are accepted for GitHub API parity but are **not suppor
     requiredCommitSigning: true
     protectEnforceAdmins: true
 ```
+
+### Signing managed webhooks
+
+The backend can supply a signing key for repository webhooks when the SCM
+host, repository owner, and receiver hostname match a trusted rule. Configure
+`scaffolder.gitea.webhookSigning` as a list. Each rule requires `scmHost`,
+`owner`, `receiverHostnamePattern`, and `secret`. Use the platform's secret
+provider for the key. Keep the receiver pattern scoped to hostnames that
+are exclusively managed by the platform.
+
+A matching webhook uses the backend's SCM identity and an HTTPS JSON
+receiver at the origin root. Template-provided credentials, signing keys,
+and insecure TLS are rejected for matching receivers. The key is passed
+only to Gitea and is absent from task inputs, output, and log messages.

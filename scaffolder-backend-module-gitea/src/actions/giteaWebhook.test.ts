@@ -170,6 +170,50 @@ describe('gitea:webhook', () => {
     expect(mockContext.output).toHaveBeenCalledWith('hookId', 1);
   });
 
+  describe('managed signing', () => {
+    const signedAction = createGiteaWebhookAction({
+      integrations,
+      config: new ConfigReader({ scaffolder: { gitea: { webhookSigning: [{
+        scmHost: 'gitea.com',
+        owner: 'owner',
+        receiverHostnamePattern: 'el-[a-z]+[.]lab[.]example',
+        secret: 'managed-key',
+      }] } } }),
+    });
+    const input = {
+      repoUrl: 'gitea.com?owner=owner&repo=repo',
+      webhookUrl: 'https://el-service.lab.example',
+      contentType: 'json',
+    };
+
+    it.each([
+      ['https://el-service.lab.example', 'managed-key'],
+      ['https://el-service.lab.example.external', undefined],
+    ])('scopes the backend signing key to approved recipients (%s)', async (url, expected) => {
+      server.use(rest.post('https://gitea.com/api/v1/repos/:owner/:repo/hooks',
+        async (req, res, ctx) => {
+          const body = await req.json();
+          expect(body.config.secret).toBe(expected);
+          return res(ctx.status(201), ctx.json({ id: 2 }));
+        },
+      ));
+      const context = createMockActionContext({ input: { ...input, webhookUrl: url } });
+      await signedAction.handler(context);
+      expect(context.output).not.toHaveBeenCalledWith(expect.anything(), 'managed-key');
+    });
+
+    it.each([
+      { webhookUrl: 'http://el-service.lab.example' },
+      { webhookUrl: 'https://el-service.lab.example/forward' },
+      { insecureSsl: true },
+      { webhookSecret: 'override' },
+      { token: 'override' },
+    ])('rejects unsafe options for the managed receiver (%j)', async override => {
+      const context = createMockActionContext({ input: { ...input, ...override } });
+      await expect(signedAction.handler(context)).rejects.toThrow('Managed signed webhooks');
+    });
+  });
+
   it('should throw when the repoUrl is missing owner', async () => {
     const mockContext = createMockActionContext({
       input: {

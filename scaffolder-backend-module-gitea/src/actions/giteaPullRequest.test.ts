@@ -248,7 +248,7 @@ describe('publish:gitea:pull-request', () => {
     expect(ctx.output).toHaveBeenCalledWith('pullRequestNumber', 7);
   });
 
-  it('preserves update mode for an existing open pull request', async () => {
+  it('updates only the matching repo, head and base by local number across pages', async () => {
     let updatedBody: any;
     server.use(
       rest.get(
@@ -265,7 +265,22 @@ describe('publish:gitea:pull-request', () => {
       ),
       rest.get(
         'https://gitea.com/api/v1/repos/:owner/:repo/pulls',
-        (_req, res, ctx) => res(ctx.json([{ index: 12 }])),
+        (req, res, ctx) => {
+          const head = { ref: 'feature/test', repo: { full_name: 'owner/repo' } };
+          const base = { ref: 'main' };
+          switch (req.url.searchParams.get('page')) {
+            case '1':
+              return res(ctx.json([
+                { number: 10, head: { ...head, ref: 'other' }, base },
+                { number: 11, head, base: { ref: 'other' } },
+                { number: 13, head: { ...head, repo: { full_name: 'fork/repo' } }, base },
+              ]));
+            case '2':
+              return res(ctx.json([{ id: 831, number: 12, head, base }]));
+            default:
+              return res(ctx.json([]));
+          }
+        },
       ),
       rest.patch(
         'https://gitea.com/api/v1/repos/:owner/:repo/pulls/12',

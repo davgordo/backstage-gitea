@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend-module-gitea",
-  "version": "0.2.19-rhdh.1.10.1.7",
+  "version": "0.2.19-rhdh.1.10.1.11",
   "description": "The gitea module for @backstage/plugin-scaffolder-backend",
   "backstage": {
     "role": "backend-plugin-module",
@@ -12,8 +12,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/backstage/backstage",
-    "directory": "plugins/scaffolder-backend-module-gitea"
+    "url": "git+https://github.com/davgordo/backstage-gitea.git",
+    "directory": "scaffolder-backend-module-gitea"
   },
   "license": "Apache-2.0",
   "exports": {
@@ -33,7 +33,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "backstage-cli package build",
+    "build": "tsc && backstage-cli package build",
     "clean": "backstage-cli package clean",
     "lint": "backstage-cli package lint",
     "prepack": "backstage-cli package prepack",
@@ -69,5 +69,6 @@
     "jsdom": "27.4.0",
     "msw": "^1.0.0",
     "tsx": "^4.22.4"
-  }
+  },
+  "private": true
 }

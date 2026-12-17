@@ -36,7 +36,7 @@ import {
   GiteaPermission,
   GiteaRepo,
   GiteaTeam,
-  resolveGiteaRepo,
+  createGiteaClient,
 } from './giteaClient';
 import crypto from 'node:crypto';
 
@@ -442,11 +442,18 @@ async function addTeamAccess(options: {
     );
   }
 
-  try {
-    await client.updateTeamPermission(giteaTeam.id, permission);
-  } catch (e) {
-    throw new Error(
-      `Failed to apply ${operation} for repository ${owner}/${repo}: could not update team '${team}' to requested permission '${requestedAccess}' (${permission}), ${e.message}`,
+  // GitHub collaborator access maps to both Gitea code and pull request units.
+  // Repository administration also requires the team's repository-wide admin role.
+  const units = giteaTeam.units_map;
+  const codeAccess = units ? units['repo.code'] : giteaTeam.permission;
+  const pullAccess = units ? units['repo.pulls'] : giteaTeam.permission;
+  const repositoryAccess = giteaTeam.permission;
+  const compatibleRepositoryAccess =
+    repositoryAccess === permission ||
+    (repositoryAccess === 'none' && permission !== 'admin');
+  if (!compatibleRepositoryAccess || codeAccess !== permission || pullAccess !== permission) {
+    throw new InputError(
+      `Failed to apply ${operation} for repository ${owner}/${repo}: team '${team}' must already provide '${requestedAccess}' (${permission}); repository access is '${repositoryAccess}', code access is '${codeAccess ?? 'none'}', and pull request access is '${pullAccess ?? 'none'}'`,
     );
   }
 
@@ -800,7 +807,20 @@ export function createPublishGiteaAction(options: {
         integrationConfig.config,
         { owner, token },
       );
-      if (!ownerOrganization && hasTeamProvisioning(access, collaborators)) {
+      // Only installation configuration can authorize protected pushes.
+      // A template's GitHub bypass input is not a Gitea grant.
+      const publishers = new Set<string>();
+      if (protectDefaultBranch !== false) {
+        for (const rule of config.getOptionalConfigArray('scaffolder.gitea.protectedPush') ?? []) {
+          const suffix = rule.getString('repositorySuffix');
+          if (repo.length > suffix.length && repo.endsWith(suffix) &&
+              host === rule.getString('host') && owner === rule.getString('owner') &&
+              defaultBranch === rule.getString('branch')) {
+            publishers.add(rule.getString('team'));
+          }
+        }
+      }
+      if (!ownerOrganization && (hasTeamProvisioning(access, collaborators) || publishers.size)) {
         throw new InputError(
           `Cannot assign team access for repository ${owner}/${repo}: repository owner '${owner}' is not an organization`,
         );
@@ -817,9 +837,10 @@ export function createPublishGiteaAction(options: {
         token,
       });
 
+      const { repo: repoData, client } = createGiteaClient({
+        repoUrl, integrations, token,
+      });
       if (access || collaborators?.length) {
-        const repoData = resolveGiteaRepo({ repoUrl, integrations });
-        const client = new GiteaClient({ repo: repoData, token: token || password });
         await provisionRepositoryAccess({
           client,
           owner,
@@ -861,14 +882,8 @@ export function createPublishGiteaAction(options: {
         );
       }
 
-      const repoData = resolveGiteaRepo({ repoUrl, integrations });
-      const authenticatedClient = new GiteaClient({
-        repo: repoData,
-        token,
-        defaultHeaders: getGiteaRequestOptions(integrationConfig.config).headers,
-      });
       await waitForGiteaRepositoryContents({
-        client: authenticatedClient,
+        client,
         repo: repoData,
         branch: defaultBranch,
         expectedCommit: commitResult.commitHash,
@@ -878,12 +893,11 @@ export function createPublishGiteaAction(options: {
 
       // Apply branch protection - defaults to enabled (matching GitHub behavior)
       if (protectDefaultBranch !== false) {
-        const client = new GiteaClient({ repo: repoData, token: token || password });
 
         const protectionOptions: BranchProtectionOptions = {
           repoUrl,
           branchName: defaultBranch,
-          token: token || password,
+          token,
           protectDefaultBranch,
           protectEnforceAdmins,
           enforceAdmins: protectEnforceAdmins,
@@ -900,7 +914,25 @@ export function createPublishGiteaAction(options: {
           requiredLinearHistory,
         };
 
-        await applyBranchProtection(client, protectionOptions, ctx.logger);
+        // The initial push has already created the branch. Keep the requested
+        // protection even if only some of the publisher teams could attach.
+        try {
+          for (const team of publishers) {
+            await addTeamAccess({
+              client, owner, repo, team, requestedAccess: 'push',
+              permission: 'write', operation: 'configured protected push',
+            });
+          }
+        } catch (error) {
+          ctx.logger.warn('Publisher setup failed. Applying branch protection without push allowances.');
+          await applyBranchProtection(client, protectionOptions, ctx.logger);
+          throw error;
+        }
+        await applyBranchProtection(
+          client,
+          { ...protectionOptions, publisherTeams: [...publishers] },
+          ctx.logger,
+        );
       }
 
       const repoContentsUrl = `${integrationConfig.config.baseUrl}/${owner}/${repo}/src/branch/${defaultBranch}/`;

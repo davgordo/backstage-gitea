@@ -420,7 +420,7 @@ describe('publish:gitea', () => {
       rest.post(
         'https://gitea.com/api/v1/repos/org1/repo/branch_protections',
         (req, res, ctx) => {
-          expect(req.headers.get('Authorization')).toBe('token gitea_password');
+          expect(req.headers.get('Authorization')).toBe('basic Z2l0ZWFfdXNlcjpnaXRlYV9wYXNzd29yZA==');
           return res(
             ctx.status(200),
             ctx.set('Content-Type', 'application/json'),
@@ -501,7 +501,7 @@ describe('publish:gitea', () => {
       rest.post(
         'https://gitea.com/api/v1/repos/org1/repo/branch_protections',
         (req, res, ctx) => {
-          expect(req.headers.get('Authorization')).toBe('token gitea_password');
+          expect(req.headers.get('Authorization')).toBe('basic Z2l0ZWFfdXNlcjpnaXRlYV9wYXNzd29yZA==');
           return res(
             ctx.status(200),
             ctx.set('Content-Type', 'application/json'),
@@ -616,11 +616,10 @@ describe('publish:gitea', () => {
 
     server.use(
       rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
-        res(ctx.status(200), ctx.json([{ id: 7, name: 'Platform Admins', slug: 'platform-admins' }])),
+        res(ctx.status(200), ctx.json([{ id: 7, name: 'Platform Admins', slug: 'platform-admins', permission: 'admin' }])),
       ),
-      rest.patch('https://gitea.com/api/v1/teams/7', (req, res, ctx) => {
+      rest.patch('https://gitea.com/api/v1/teams/7', (_req, res, ctx) => {
         calls.push('patch-team');
-        expect(req.body).toEqual({ permission: 'admin' });
         return res(ctx.status(200), ctx.json({}));
       }),
       rest.put('https://gitea.com/api/v1/teams/7/repos/org1/repo', (_req, res, ctx) => {
@@ -639,7 +638,7 @@ describe('publish:gitea', () => {
       },
     });
 
-    expect(calls).toEqual(['patch-team', 'attach-team']);
+    expect(calls).toEqual(['attach-team']);
   });
 
   it('should apply access with a user as admin', async () => {
@@ -666,20 +665,113 @@ describe('publish:gitea', () => {
     });
   });
 
-  it('should apply a team collaborator with push as write', async () => {
+  it.each([
+    [{}, true],
+    [{ host: 'other.example' }, false],
+    [{ owner: 'other' }, false],
+    [{ branch: 'release' }, false],
+    [{ repositorySuffix: '-source' }, false],
+  ] as const)('scopes protected push by installation rule %j', async (override, allowed) => {
     mockSuccessfulPublish();
+    const attach = jest.fn();
+    const protect = jest.fn();
+    const rule = {
+      host: 'gitea.com', owner: 'org1', branch: 'main', repositorySuffix: 'epo',
+      team: 'publishers', ...override,
+    };
+    const scoped = createPublishGiteaAction({
+      integrations,
+      config: new ConfigReader({ scaffolder: { gitea: { protectedPush: [rule] } } }),
+    });
+    server.use(
+      rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
+        res(ctx.json([{ id: 9, name: 'publishers', permission: 'write' }])),
+      ),
+      rest.put('https://gitea.com/api/v1/teams/9/repos/org1/repo', (_req, res, ctx) => {
+        attach();
+        return res(ctx.status(204));
+      }),
+      rest.post('https://gitea.com/api/v1/repos/org1/repo/branch_protections', (req, res, ctx) => {
+        protect(req.body);
+        return res(ctx.json({}));
+      }),
+    );
+    await scoped.handler({
+      ...mockContext,
+      input: {
+        ...mockContext.input, repoUrl: 'gitea.com?repo=repo&owner=org1',
+        bypassPullRequestAllowances: { teams: ['untrusted'] },
+      },
+    });
+    expect(attach).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(protect.mock.calls[0][0]).toMatchObject({
+      enable_push: allowed, enable_push_whitelist: allowed,
+    });
+    expect(protect.mock.calls[0][0].push_whitelist_teams).toEqual(allowed ? ['publishers'] : undefined);
+  });
+
+  it.each(['missing', 'attachment denied'])(
+    'protects main without a push allowance when a publisher is %s',
+    async failure => {
+      mockSuccessfulPublish();
+      const protect = jest.fn();
+      const rules = ['existing', 'publisher'].map(team => ({
+        host: 'gitea.com', owner: 'org1', branch: 'main', repositorySuffix: 'epo', team,
+      }));
+      const scoped = createPublishGiteaAction({
+        integrations,
+        config: new ConfigReader({ scaffolder: { gitea: { protectedPush: rules } } }),
+      });
+      const teams = [{ id: 8, name: 'existing', permission: 'write' }];
+      if (failure !== 'missing') {
+        teams.push({ id: 9, name: 'publisher', permission: 'write' });
+      }
+      server.use(
+        rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
+          res(ctx.json(teams)),
+        ),
+        rest.put('https://gitea.com/api/v1/teams/8/repos/org1/repo', (_req, res, ctx) =>
+          res(ctx.status(204)),
+        ),
+        rest.put('https://gitea.com/api/v1/teams/9/repos/org1/repo', (_req, res, ctx) =>
+          res(ctx.status(403)),
+        ),
+        rest.post('https://gitea.com/api/v1/repos/org1/repo/branch_protections', (req, res, ctx) => {
+          protect(req.body);
+          return res(ctx.json({}));
+        }),
+      );
+      await expect(scoped.handler({
+        ...mockContext,
+        input: {
+          ...mockContext.input, repoUrl: 'gitea.com?repo=repo&owner=org1',
+          requiredApprovingReviewCount: 2, requiredStatusCheckContexts: ['ci'],
+        },
+      })).rejects.toThrow(failure === 'missing' ? /does not exist/ : /403/);
+      expect(protect).toHaveBeenCalledTimes(1);
+      expect(protect.mock.calls[0][0]).toMatchObject({
+        branch_name: 'main', enable_push: false, enable_push_whitelist: false,
+        required_approvals: 2, enable_status_check: true, status_check_contexts: ['ci'],
+      });
+      expect(protect.mock.calls[0][0].push_whitelist_teams).toBeUndefined();
+    },
+  );
+
+  it('should attach a team that already grants code and pull request write access', async () => {
+    mockSuccessfulPublish();
+    const attach = jest.fn();
 
     server.use(
       rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
-        res(ctx.status(200), ctx.json([{ id: 8, name: 'Developers', slug: 'developers' }])),
+        res(ctx.status(200), ctx.json([{
+          id: 8, name: 'Developers', slug: 'developers', permission: 'none',
+          units_map: { 'repo.code': 'write', 'repo.pulls': 'write' },
+        }])),
       ),
-      rest.patch('https://gitea.com/api/v1/teams/8', (req, res, ctx) => {
-        expect(req.body).toEqual({ permission: 'write' });
-        return res(ctx.status(200), ctx.json({}));
+      rest.put('https://gitea.com/api/v1/teams/8/repos/org1/repo', (_req, res, ctx) => {
+        attach();
+        return res(ctx.status(204));
       }),
-      rest.put('https://gitea.com/api/v1/teams/8/repos/org1/repo', (_req, res, ctx) =>
-        res(ctx.status(204)),
-      ),
     );
 
     await action.handler({
@@ -691,7 +783,43 @@ describe('publish:gitea', () => {
         protectDefaultBranch: false,
       },
     });
+    expect(attach).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['read', undefined],
+    ['admin', undefined],
+    ['none', { 'repo.code': 'write', 'repo.pulls': 'read' }],
+    ['none', { 'repo.code': 'write' }],
+  ])('should reject incompatible team access %s %j without changing or attaching the team',
+    async (permission, units_map) => {
+      mockSuccessfulPublish();
+      const mutate = jest.fn();
+      server.use(
+        rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
+          res(ctx.status(200), ctx.json([{ id: 8, name: 'Developers', permission, units_map }])),
+        ),
+        rest.patch('https://gitea.com/api/v1/teams/8', (_req, res, ctx) => {
+          mutate();
+          return res(ctx.status(200), ctx.json({}));
+        }),
+        rest.put('https://gitea.com/api/v1/teams/8/repos/org1/repo', (_req, res, ctx) => {
+          mutate();
+          return res(ctx.status(204));
+        }),
+      );
+      await expect(action.handler({
+        ...mockContext,
+        input: {
+          ...mockContext.input,
+          repoUrl: 'gitea.com?repo=repo&owner=org1',
+          collaborators: [{ team: 'developers', access: 'push' }],
+          protectDefaultBranch: false,
+        },
+      })).rejects.toThrow("team 'developers' must already provide 'push' (write)");
+      expect(mutate).not.toHaveBeenCalled();
+    },
+  );
 
   it('should apply a user collaborator with admin', async () => {
     mockSuccessfulPublish();
