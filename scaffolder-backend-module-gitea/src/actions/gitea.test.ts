@@ -710,6 +710,53 @@ describe('publish:gitea', () => {
     expect(protect.mock.calls[0][0].push_whitelist_teams).toEqual(allowed ? ['publishers'] : undefined);
   });
 
+  it.each(['missing', 'attachment denied'])(
+    'protects main without a push allowance when a publisher is %s',
+    async failure => {
+      mockSuccessfulPublish();
+      const protect = jest.fn();
+      const rules = ['existing', 'publisher'].map(team => ({
+        host: 'gitea.com', owner: 'org1', branch: 'main', repositorySuffix: 'epo', team,
+      }));
+      const scoped = createPublishGiteaAction({
+        integrations,
+        config: new ConfigReader({ scaffolder: { gitea: { protectedPush: rules } } }),
+      });
+      const teams = [{ id: 8, name: 'existing', permission: 'write' }];
+      if (failure !== 'missing') {
+        teams.push({ id: 9, name: 'publisher', permission: 'write' });
+      }
+      server.use(
+        rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
+          res(ctx.json(teams)),
+        ),
+        rest.put('https://gitea.com/api/v1/teams/8/repos/org1/repo', (_req, res, ctx) =>
+          res(ctx.status(204)),
+        ),
+        rest.put('https://gitea.com/api/v1/teams/9/repos/org1/repo', (_req, res, ctx) =>
+          res(ctx.status(403)),
+        ),
+        rest.post('https://gitea.com/api/v1/repos/org1/repo/branch_protections', (req, res, ctx) => {
+          protect(req.body);
+          return res(ctx.json({}));
+        }),
+      );
+      await expect(scoped.handler({
+        ...mockContext,
+        input: {
+          ...mockContext.input, repoUrl: 'gitea.com?repo=repo&owner=org1',
+          requiredApprovingReviewCount: 2, requiredStatusCheckContexts: ['ci'],
+        },
+      })).rejects.toThrow(failure === 'missing' ? /does not exist/ : /403/);
+      expect(protect).toHaveBeenCalledTimes(1);
+      expect(protect.mock.calls[0][0]).toMatchObject({
+        branch_name: 'main', enable_push: false, enable_push_whitelist: false,
+        required_approvals: 2, enable_status_check: true, status_check_contexts: ['ci'],
+      });
+      expect(protect.mock.calls[0][0].push_whitelist_teams).toBeUndefined();
+    },
+  );
+
   it('should attach a team that already grants code and pull request write access', async () => {
     mockSuccessfulPublish();
     const attach = jest.fn();

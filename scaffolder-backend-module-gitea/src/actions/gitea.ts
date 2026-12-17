@@ -894,14 +894,7 @@ export function createPublishGiteaAction(options: {
       // Apply branch protection - defaults to enabled (matching GitHub behavior)
       if (protectDefaultBranch !== false) {
 
-        for (const team of publishers) {
-          await addTeamAccess({
-            client, owner, repo, team, requestedAccess: 'push',
-            permission: 'write', operation: 'configured protected push',
-          });
-        }
         const protectionOptions: BranchProtectionOptions = {
-          publisherTeams: [...publishers],
           repoUrl,
           branchName: defaultBranch,
           token,
@@ -921,7 +914,25 @@ export function createPublishGiteaAction(options: {
           requiredLinearHistory,
         };
 
-        await applyBranchProtection(client, protectionOptions, ctx.logger);
+        // The initial push has already created the branch. Keep the requested
+        // protection even if only some of the publisher teams could attach.
+        try {
+          for (const team of publishers) {
+            await addTeamAccess({
+              client, owner, repo, team, requestedAccess: 'push',
+              permission: 'write', operation: 'configured protected push',
+            });
+          }
+        } catch (error) {
+          ctx.logger.warn('Publisher setup failed. Applying branch protection without push allowances.');
+          await applyBranchProtection(client, protectionOptions, ctx.logger);
+          throw error;
+        }
+        await applyBranchProtection(
+          client,
+          { ...protectionOptions, publisherTeams: [...publishers] },
+          ctx.logger,
+        );
       }
 
       const repoContentsUrl = `${integrationConfig.config.baseUrl}/${owner}/${repo}/src/branch/${defaultBranch}/`;
