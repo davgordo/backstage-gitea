@@ -83,7 +83,9 @@ catalog:
 ## Ownership, recovery and removal
 
 The native publisher returns a GitHub URL ending in `/blob/main`. Leave
-`catalogInfoPath` unset. The default absolute path preserves main. The
+`catalogInfoPath` unset. The default absolute path resolves the registered URL to
+`/tree/main/catalog-info.yaml` while GitHub discovery uses
+`/blob/main/catalog-info.yaml`. The
 Gitea publisher returns `/src/branch/main/` and the processor supplies the
 relative filename. Discovery constructs URLs independently. Upstream 0.1.10
 checks file existence against the repository's default branch before emitting
@@ -110,11 +112,14 @@ leave a location. Fix the descriptor in Git, check relative references and
 allow refresh. Repeating registration can return 409. Register only if the
 exact location is missing. Do not rerun publication over an existing repo.
 An empty catalog requires explicit discovery coverage or restored static
-locations. Removing a saved root can briefly remove the entity before an eligible\ndiscovery source reconstructs it. To
-decommission, remove saved and static roots and retire the descriptor from
+locations. Removing a saved root can briefly remove the entity before an
+eligible discovery source reconstructs it. To decommission, remove saved and static roots and retire the descriptor from
 discovery. Verify absence after a complete scan and processing cycle.
 
-## Historical qualification before the GitHub installation change\n\nThe packaged discovery rows below used the earlier URL-key adapter.\nThe [follow-up](stock-discovery.md) explains its removal.
+## Historical qualification before the GitHub installation change
+
+The packaged discovery rows below used the earlier URL-key adapter.
+The [follow-up](stock-discovery.md) explains its removal.
 
 The disposable backend used the same RHDH image as the portal, separate
 SQLite stores, and real catalog and Scaffolder plugins. The normal portal
@@ -158,8 +163,11 @@ enables only allowlisted pushes. Existing repositories are unchanged.
 An unmatched rule leaves normal protected branches closed to direct pushes.
 A template cannot choose the team using GitHub bypass inputs. This is a
 branch-wide right. Reserve the suffix and restrict team membership to a
-trusted writer. Check the team's units and existence first. As with other
-team grants, a failed attachment can leave a partially published repository.
+trusted writer. Check the team's units and existence first. If attachment
+fails after the initial push, the Scaffolder requests protection with no
+publisher allowances and fails the task. Inspect the rule and partial team
+grants before resuming. Publication is not atomic. If Gitea also rejects
+the protection request, the operator must reconcile the rule directly.
 
 ## Clean package replay
 
@@ -172,8 +180,8 @@ bash rhdh-packaging/scripts/reproduce-qualification.sh /tmp/cfidp-artifacts
 Use an empty destination. Tested on Linux with Node 24.22.1, npm 11.19.1,
 Python 3.14.10 and zlib-ng 1.3.1 in compatibility mode. The script checks
 out the pinned code, uses npm ci with legacy peer resolution and lifecycle
-scripts disabled, runs both module test suites and builds plus the discovery
-tests, checks the upstream tarball and compares all three resulting SHA-256
+scripts disabled, runs both module test suites and builds,
+checks the upstream tarball and compares all three resulting SHA-256
 values. It restores the original npm archives' file modes and gzip
 encoding. A different compressor can change integrity even with identical tar
 contents. Keep the exact registry bytes for installation. No registry writes
