@@ -665,6 +665,51 @@ describe('publish:gitea', () => {
     });
   });
 
+  it.each([
+    [{}, true],
+    [{ host: 'other.example' }, false],
+    [{ owner: 'other' }, false],
+    [{ branch: 'release' }, false],
+    [{ repositorySuffix: '-source' }, false],
+  ] as const)('scopes protected push by installation rule %j', async (override, allowed) => {
+    mockSuccessfulPublish();
+    const attach = jest.fn();
+    const protect = jest.fn();
+    const rule = {
+      host: 'gitea.com', owner: 'org1', branch: 'main', repositorySuffix: 'epo',
+      team: 'publishers', ...override,
+    };
+    const scoped = createPublishGiteaAction({
+      integrations,
+      config: new ConfigReader({ scaffolder: { gitea: { protectedPush: [rule] } } }),
+    });
+    server.use(
+      rest.get('https://gitea.com/api/v1/orgs/org1/teams', (_req, res, ctx) =>
+        res(ctx.json([{ id: 9, name: 'publishers', permission: 'write' }])),
+      ),
+      rest.put('https://gitea.com/api/v1/teams/9/repos/org1/repo', (_req, res, ctx) => {
+        attach();
+        return res(ctx.status(204));
+      }),
+      rest.post('https://gitea.com/api/v1/repos/org1/repo/branch_protections', (req, res, ctx) => {
+        protect(req.body);
+        return res(ctx.json({}));
+      }),
+    );
+    await scoped.handler({
+      ...mockContext,
+      input: {
+        ...mockContext.input, repoUrl: 'gitea.com?repo=repo&owner=org1',
+        bypassPullRequestAllowances: { teams: ['untrusted'] },
+      },
+    });
+    expect(attach).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(protect.mock.calls[0][0]).toMatchObject({
+      enable_push: allowed, enable_push_whitelist: allowed,
+    });
+    expect(protect.mock.calls[0][0].push_whitelist_teams).toEqual(allowed ? ['publishers'] : undefined);
+  });
+
   it('should attach a team that already grants code and pull request write access', async () => {
     mockSuccessfulPublish();
     const attach = jest.fn();

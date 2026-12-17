@@ -24,6 +24,7 @@ export type BranchProtectionOptions = {
   branchName: string;
   token?: string;
 
+  publisherTeams?: string[];
   protectDefaultBranch?: boolean;
   protectEnforceAdmins?: boolean;
   enforceAdmins?: boolean; // GitHub parity alias for protectEnforceAdmins
@@ -91,13 +92,15 @@ type Options = {
 
 function toGiteaPayload(input: BranchProtectionOptions) {
   const branchName = input.branchName;
+  const teams = input.publisherTeams ?? [];
   const statusContexts = input.requiredStatusCheckContexts ?? [];
   const enforceAdmins = input.enforceAdmins ?? input.protectEnforceAdmins ?? false;
 
   return {
     branch_name: branchName,
-    enable_push: false,
-    enable_push_whitelist: false,
+    enable_push: teams.length > 0,
+    enable_push_whitelist: teams.length > 0,
+    ...(teams.length && { push_whitelist_teams: teams }),
     enable_merge_whitelist: false,
     required_approvals: input.requiredApprovingReviewCount ?? 0,
     enable_status_check: statusContexts.length > 0,

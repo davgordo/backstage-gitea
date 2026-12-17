@@ -9,7 +9,7 @@ See [CF-IDP configuration and qualification](catalog/qualification.md) for the e
 | Plugin | Source | Version (RHDH 1.10.1 / Backstage 1.49.4) |
 |---|---|---|
 | `@${GITEA_NPM_SCOPE}/plugin-catalog-backend-module-gitea-dynamic` | Upstream 0.1.10 with the URL key adapter | 0.1.10-rhdh.1.10.1.2 |
-| `@${GITEA_NPM_SCOPE}/plugin-scaffolder-backend-module-gitea-dynamic` | Local custom source based on upstream 0.2.19 | 0.2.19-rhdh.1.10.1.9 |
+| `@${GITEA_NPM_SCOPE}/plugin-scaffolder-backend-module-gitea-dynamic` | Local custom source based on upstream 0.2.19 | 0.2.19-rhdh.1.10.1.10 |
 | `@${GITEA_NPM_SCOPE}/plugin-catalog-backend-module-gitea-github-compat-dynamic` | Local Template compatibility module | 0.1.0-rhdh.1.10.1.3 |
 
 All three packages have `@backstage/*` dependencies migrated to `peerDependencies` for RHDH compatibility.

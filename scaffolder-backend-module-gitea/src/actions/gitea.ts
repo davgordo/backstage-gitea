@@ -807,7 +807,20 @@ export function createPublishGiteaAction(options: {
         integrationConfig.config,
         { owner, token },
       );
-      if (!ownerOrganization && hasTeamProvisioning(access, collaborators)) {
+      // Only installation configuration can authorize protected pushes.
+      // A template's GitHub bypass input is not a Gitea grant.
+      const publishers = new Set<string>();
+      if (protectDefaultBranch !== false) {
+        for (const rule of config.getOptionalConfigArray('scaffolder.gitea.protectedPush') ?? []) {
+          const suffix = rule.getString('repositorySuffix');
+          if (repo.length > suffix.length && repo.endsWith(suffix) &&
+              host === rule.getString('host') && owner === rule.getString('owner') &&
+              defaultBranch === rule.getString('branch')) {
+            publishers.add(rule.getString('team'));
+          }
+        }
+      }
+      if (!ownerOrganization && (hasTeamProvisioning(access, collaborators) || publishers.size)) {
         throw new InputError(
           `Cannot assign team access for repository ${owner}/${repo}: repository owner '${owner}' is not an organization`,
         );
@@ -881,7 +894,14 @@ export function createPublishGiteaAction(options: {
       // Apply branch protection - defaults to enabled (matching GitHub behavior)
       if (protectDefaultBranch !== false) {
 
+        for (const team of publishers) {
+          await addTeamAccess({
+            client, owner, repo, team, requestedAccess: 'push',
+            permission: 'write', operation: 'configured protected push',
+          });
+        }
         const protectionOptions: BranchProtectionOptions = {
+          publisherTeams: [...publishers],
           repoUrl,
           branchName: defaultBranch,
           token,
