@@ -9,6 +9,8 @@ including skeleton tree `36da933a88a386111c746b56c21533989288a560`.
 Use the entire tree. The seven Template specs read from GitHub matched source.
 The Gitea processor translates only opted-in Templates at ingestion.
 
+See the [final delivery and lifecycle record](delivery.md) and [tested RHDH manifest](qualification-plugins.yaml).
+
 ## Installation contract
 
 * GitHub uses the normal GitHub integration, Scaffolder GitHub actions and
@@ -26,9 +28,7 @@ The Gitea processor translates only opted-in Templates at ingestion.
   with code and PR write access and `domain-viewers` with read access.
   Gitea maps maintain and push to write. This does not grant GitHub's
   distinct maintain role. The templates request a protected main branch,
-  zero required approvals and no direct pushes. This candidate excludes
-  site-specific push exceptions. Review any separate publisher requirements
-  before replacing installations that depend on them.
+  zero required approvals and no direct pushes. The optional protected push rule below belongs to installation configuration.
 * Install the three pinned packages as replacements for the corresponding
   modules. Preserve unrelated plugins. Keep the image's dependency search
   path intact, including `p-limit` for discovery. Check backend loader logs,
@@ -40,7 +40,8 @@ The Gitea processor translates only opted-in Templates at ingestion.
 | Module | Source | Tested package version | SHA-256 |
 |---|---|---|---|
 | Discovery | npm 0.1.10 + `273d90d3ed5af109b3e933ddcc07d0fd947ac6d2` | 0.1.10-rhdh.1.10.1.2.qual.273d90d | `97fe50955a474ea91ee230746dce8b2d5568181a1c0e8eb7d929dd5334f6e95e` |
-| Scaffolder | `c47082927a956c1d4efa66b41e744d61fa46b9a2` | 0.2.19-rhdh.1.10.1.9.qual.c470829 | `300f0dfa04df07032aaab6848afaec4597f51348c6db86597497c7980edb6244` |
+| Scaffolder (historical) | `c47082927a956c1d4efa66b41e744d61fa46b9a2` | 0.2.19-rhdh.1.10.1.9.qual.c470829 | `300f0dfa04df07032aaab6848afaec4597f51348c6db86597497c7980edb6244` |
+| Scaffolder (final) | `65c297e8b94ef585071c4f47f2e5f5577da41a7c` | 0.2.19-rhdh.1.10.1.10.qual.65c297e | `dd11bfc9a73c122f4d2cefd4d68ca84246ff66985088070ff3b2b7620caa0f3f` |
 | Compatibility | `b4ecbb2ac7a4c0340a4a94ef63992154eb0e462a` | 0.1.0-rhdh.1.10.1.3 | `16a875ae66646100496f121db10c417919b4d9a2b78e5bab0a202a347bc63f7b` |
 
 The two qualification tarballs use the existing Gitea generic registry
@@ -120,7 +121,7 @@ locations. Removing a registration alone leaves a discovered source. To
 decommission, remove saved and static roots and retire the descriptor from
 discovery. Verify absence after a complete scan and processing cycle.
 
-## Verification on 17 December 2026
+## First qualification on 17 December 2026, before the installation change
 
 The disposable backend used the same RHDH image as the portal, separate
 SQLite stores, and real catalog and Scaffolder plugins. The normal portal
@@ -132,7 +133,7 @@ that environment.
 
 | Scenario | Observation |
 |---|---|
-| GitHub outside discovery | Registration `1dbcc354-5328-45bf-8cd3-42afacf0127c` saved the GitHub root. All seven Templates finalized. Domain `acb8de9c-27ab-456c-b8ba-faf94d721a89` failed on repository creation. The installed App grants only metadata and contents read. GitHub delivery remains unqualified. |
+| GitHub outside discovery | Registration `1dbcc354-5328-45bf-8cd3-42afacf0127c` saved the GitHub root. All seven Templates finalized. Domain `acb8de9c-27ab-456c-b8ba-faf94d721a89` failed on repository creation. At that point the installed App granted only metadata and contents read. See the follow-up for the new installation test. |
 | Original provider | Config first or explicit first caused conflicting generated Location warnings on every scan. Discovery first retained ownership even after registration succeeded. The upstream 0.1.19 source still used the provider name as location key. |
 | Packaged discovery | Registration `98c9e45b-16dc-4da1-b0af-ec864c960a71` and a configured static root both converged to the provider on the next full scan. No same-URL conflict. A different file and URL claiming a separate test Resource still raised warnings. |
 | Discovery first | Registration `bfec0b6c-c354-49af-9172-44c1c73f845a` succeeded. Repeating it returned 409. After unregister and another scan, the same Resource UID remained. |
@@ -141,14 +142,47 @@ that environment.
 | PR update | Two open branches reproduced PATCH of a global ID from the wrong result. Updated package task `6a8a6a17-6009-46dc-acc4-a0f507760a7e` updated PR 1 and preserved PR 2. Dynamic loader repeat `0a6e5934-a2ff-4f31-aa1d-cef91dbbc43f` agreed. The CF-IDP paths use create mode. |
 | Gitea actions | The final packages executed all five creation templates, selecting only the requested repository and PR directories. They created protected main branches and team grants. Activation also created the expected PR. Delivery testing used a separate set of repositories created with the preceding Scaffolder and the same template tree. |
 
-For a repeatable package check use the pinned upstream tarball, stage its
-`dist` and `package.json` using `scripts/prepare-package.mjs` as in
-`scripts/publish-all-plugins.sh`, then pack with `npm pack --ignore-scripts`.
-The staged catalog package must include `dist/rhdh.cjs` as its entry point.
-Run `node --test catalog/locationKeys.test.cjs` from this directory with
-the Backstage dependencies available. For Scaffolder, use Node 24 and
-`npm install --no-save --ignore-scripts --legacy-peer-deps` in the module,
-then `npm test -- --runInBand` and `npm run build` before staging it.
-The existing lock omits some optional cross-platform binaries. A strict
-clean install failed in this environment. Both adapter tests and all 84
-Scaffolder tests passed. Retain the downloaded hashes for exact reproduction.
+## Optional protected push team
+
+The normal templates and restart-based chart need no publisher exception.
+A site that commits development selections to a protected System branch
+can grant an existing team through installation configuration.
+
+```yaml
+scaffolder:
+  gitea:
+    protectedPush:
+      - host: git.example.org
+        owner: tenant
+        repositorySuffix: '-system'
+        branch: main
+        team: delivery-publishers
+```
+
+During publication the action matches all four fields and attaches the
+configured team, requiring write on code and pull requests. The payload
+enables only allowlisted pushes. Existing repositories are unchanged.
+An unmatched rule leaves normal protected branches closed to direct pushes.
+A template cannot choose the team using GitHub bypass inputs. This is a
+branch-wide right. Reserve the suffix and restrict team membership to a
+trusted writer. Check the team's units and existence first. As with other
+team grants, a failed attachment can leave a partially published repository.
+
+## Clean package replay
+
+Use a full Git clone with the qualification commit reachable. From the root run
+
+```sh
+bash rhdh-packaging/scripts/reproduce-qualification.sh /tmp/cfidp-artifacts
+```
+
+Use an empty destination. Tested on Linux with Node 24.22.1, npm 11.19.1,
+Python 3.14.10 and zlib-ng 1.3.1 in compatibility mode. The script checks
+out the pinned code, uses npm ci with legacy peer resolution and lifecycle
+scripts disabled, runs both module test suites and builds plus the discovery
+tests, checks the upstream tarball and compares all three resulting SHA-256
+values. It restores the compatibility archive's original file modes and gzip
+encoding. A different compressor can change integrity even with identical tar
+contents. Keep the exact registry bytes for installation. No registry writes
+or secrets are needed. The original Scaffolder build used a no-save install
+after a lock failure. The final lock was regenerated in an empty directory.
