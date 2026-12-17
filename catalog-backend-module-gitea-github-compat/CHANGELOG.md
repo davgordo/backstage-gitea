@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-rhdh.1.10.1.4
+
+- Identify the local source repository and directory in the dynamic package.
+- Keep the .3 processor unchanged. Only opted-in templates are translated.
+
 ## 0.1.0-rhdh.1.10.1.3
 
 - Default opted-in Templates’ `catalog:register` steps using `repoContentsUrl` to the relative `catalogInfoPath: catalog-info.yaml`, preserving the Gitea branch during URL resolution.

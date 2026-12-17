@@ -31,6 +31,7 @@ packageJson.publishConfig = { access: 'public', registry };
 
 delete packageJson.typesVersions;
 delete packageJson.scripts;
+delete packageJson.private;
 
 packageJson.peerDependencies ??= {};
 for (const [name, version] of Object.entries(packageJson.dependencies ?? {})) {

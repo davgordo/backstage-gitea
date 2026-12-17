@@ -1,5 +1,27 @@
 # @backstage/plugin-scaffolder-backend-module-gitea
 
+## 0.2.19-rhdh.1.10.1.11
+
+- On publisher team attachment failure after the initial push, request branch protection with no publisher allowances and fail the task. Verify partial grants before recovery.
+- Identify the fork and module directory in the RHDH archive. The dynamic package supersedes the .11.qual.2340d1c test build.
+
+## 0.2.19-rhdh.1.10.1.10
+
+- Support an optional installation-scoped push team on matched protected branches and restore clean lockfile installs.
+
+## 0.2.19-rhdh.1.10.1.9
+
+- Match open pull requests by source repository, source branch and target branch across pages. Update by repository PR number.
+
+## 0.2.19-rhdh.1.10.1.8
+
+- Grant preconfigured organization teams through repository membership after validating their existing permissions. Use the authenticated client for protection requests.
+- Support optional backend-managed webhook signing for matching SCM host, owner and trusted receiver.
+
+## Earlier packaging revisions
+
+The previous main source was .7. See the [history through that release](https://github.com/davgordo/backstage-gitea/commits/31dfd150bf50b56be247faaf7f5a0704d356a355/scaffolder-backend-module-gitea) for intermediate changes.
+
 ## 0.2.19-rhdh.1.10.1.3
 
 - Preserve the source branch when updating existing pull-request files.

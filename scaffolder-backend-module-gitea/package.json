@@ -12,8 +12,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/backstage/backstage",
-    "directory": "plugins/scaffolder-backend-module-gitea"
+    "url": "git+https://github.com/davgordo/backstage-gitea.git",
+    "directory": "scaffolder-backend-module-gitea"
   },
   "license": "Apache-2.0",
   "exports": {
@@ -69,5 +69,6 @@
     "jsdom": "27.4.0",
     "msw": "^1.0.0",
     "tsx": "^4.22.4"
-  }
+  },
+  "private": true
 }
