@@ -36,7 +36,7 @@ import {
   GiteaPermission,
   GiteaRepo,
   GiteaTeam,
-  resolveGiteaRepo,
+  createGiteaClient,
 } from './giteaClient';
 import crypto from 'node:crypto';
 
@@ -824,9 +824,10 @@ export function createPublishGiteaAction(options: {
         token,
       });
 
+      const { repo: repoData, client } = createGiteaClient({
+        repoUrl, integrations, token,
+      });
       if (access || collaborators?.length) {
-        const repoData = resolveGiteaRepo({ repoUrl, integrations });
-        const client = new GiteaClient({ repo: repoData, token: token || password });
         await provisionRepositoryAccess({
           client,
           owner,
@@ -868,14 +869,8 @@ export function createPublishGiteaAction(options: {
         );
       }
 
-      const repoData = resolveGiteaRepo({ repoUrl, integrations });
-      const authenticatedClient = new GiteaClient({
-        repo: repoData,
-        token,
-        defaultHeaders: getGiteaRequestOptions(integrationConfig.config).headers,
-      });
       await waitForGiteaRepositoryContents({
-        client: authenticatedClient,
+        client,
         repo: repoData,
         branch: defaultBranch,
         expectedCommit: commitResult.commitHash,
@@ -885,12 +880,11 @@ export function createPublishGiteaAction(options: {
 
       // Apply branch protection - defaults to enabled (matching GitHub behavior)
       if (protectDefaultBranch !== false) {
-        const client = new GiteaClient({ repo: repoData, token: token || password });
 
         const protectionOptions: BranchProtectionOptions = {
           repoUrl,
           branchName: defaultBranch,
-          token: token || password,
+          token,
           protectDefaultBranch,
           protectEnforceAdmins,
           enforceAdmins: protectEnforceAdmins,

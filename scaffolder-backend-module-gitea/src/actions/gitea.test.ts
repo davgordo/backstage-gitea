@@ -420,7 +420,7 @@ describe('publish:gitea', () => {
       rest.post(
         'https://gitea.com/api/v1/repos/org1/repo/branch_protections',
         (req, res, ctx) => {
-          expect(req.headers.get('Authorization')).toBe('token gitea_password');
+          expect(req.headers.get('Authorization')).toBe('basic Z2l0ZWFfdXNlcjpnaXRlYV9wYXNzd29yZA==');
           return res(
             ctx.status(200),
             ctx.set('Content-Type', 'application/json'),
@@ -501,7 +501,7 @@ describe('publish:gitea', () => {
       rest.post(
         'https://gitea.com/api/v1/repos/org1/repo/branch_protections',
         (req, res, ctx) => {
-          expect(req.headers.get('Authorization')).toBe('token gitea_password');
+          expect(req.headers.get('Authorization')).toBe('basic Z2l0ZWFfdXNlcjpnaXRlYV9wYXNzd29yZA==');
           return res(
             ctx.status(200),
             ctx.set('Content-Type', 'application/json'),

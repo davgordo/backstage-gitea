@@ -1,6 +1,6 @@
 {
   "name": "@backstage/plugin-scaffolder-backend-module-gitea",
-  "version": "0.2.19-rhdh.1.10.1.8",
+  "version": "0.2.19-rhdh.1.10.1.9",
   "description": "The gitea module for @backstage/plugin-scaffolder-backend",
   "backstage": {
     "role": "backend-plugin-module",
@@ -33,7 +33,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "backstage-cli package build",
+    "build": "tsc && backstage-cli package build",
     "clean": "backstage-cli package clean",
     "lint": "backstage-cli package lint",
     "prepack": "backstage-cli package prepack",

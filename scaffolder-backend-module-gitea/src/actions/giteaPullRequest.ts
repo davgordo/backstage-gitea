@@ -22,6 +22,7 @@ import path from 'node:path';
 import {
   createGiteaClient,
   GiteaApiError,
+  GiteaClient,
   GiteaBatchFileOperation,
 } from './giteaClient';
 
@@ -90,6 +91,43 @@ function resolveWorkspaceSourceDirectory(
   }
 
   return scaffolderNode.getRepoSourceDirectory(workspacePath, sourcePath);
+}
+
+type PullRequest = {
+  number?: number;
+  index?: number;
+  html_url?: string;
+  head?: { ref: string; repo?: { full_name: string } };
+  base?: { ref: string };
+};
+
+function pullNumber(pr: PullRequest) {
+  // Gitea's id is global. REST paths use the repository-local number.
+  const number = pr.number ?? pr.index;
+  if (!number) throw new Error('Gitea returned no pull request number');
+  return number;
+}
+
+async function findOpenPull(
+  client: GiteaClient,
+  fullName: string,
+  head: string,
+  base: string,
+) {
+  // Gitea can ignore GitHub's head query parameter. Check both refs and
+  // exclude forks with an identically named source branch.
+  for (let page = 1; ; page++) {
+    const pulls = await client.request<PullRequest[]>(
+      client.repoPath(`/pulls?state=open&limit=50&page=${page}`),
+    );
+    if (!pulls.length) return undefined;
+    const match = pulls.find(pr =>
+      pr.head?.ref === head &&
+      pr.head.repo?.full_name?.toLowerCase() === fullName.toLowerCase() &&
+      pr.base?.ref === base
+    );
+    if (match) return match;
+  }
 }
 
 /**
@@ -269,26 +307,12 @@ export function createGiteaPullRequestAction(options: Options) {
         }
       }
 
-      // Handle update mode - find existing PR by branch
-      let existingPr: { index?: number; id?: number } | undefined;
-      if (input.update) {
-        try {
-          const pulls = await client.request<{ index?: number; id?: number }[]>(
-            `${client.repoPath('/pulls')}?head=${repo.owner}:${encodeURIComponent(input.branchName)}&state=open`,
-          );
-          if (pulls && pulls.length > 0) {
-            existingPr = pulls[0];
-          }
-        } catch (e) {
-          ctx.logger.warn(`Failed to find existing PR for update: ${e}`);
-        }
-      }
-
-      let pr: { html_url?: string; number?: number; index?: number; id?: number } | undefined;
-
+      const existingPr = input.update
+        ? await findOpenPull(client, `${repo.owner}/${repo.repo}`, input.branchName, input.targetBranchName)
+        : undefined;
+      let pr: PullRequest | undefined;
       if (existingPr) {
-        // Update existing PR
-        const prIndex = existingPr.index ?? existingPr.id;
+        const prIndex = pullNumber(existingPr);
         ctx.logger.info(`Updating existing PR #${prIndex}`);
         pr = await client.request(client.repoPath(`/pulls/${prIndex}`), {
           method: 'PATCH',
@@ -315,7 +339,7 @@ export function createGiteaPullRequestAction(options: Options) {
       }
 
       // Request reviewers and assignees after PR creation/update
-      const prIndex = pr.index ?? pr.id ?? pr.number;
+      const prIndex = pullNumber(pr);
 
       if (input.reviewers.length > 0) {
         ctx.logger.info(`Requesting ${input.reviewers.length} reviewers for PR #${prIndex}`);
@@ -359,7 +383,7 @@ export function createGiteaPullRequestAction(options: Options) {
 
       ctx.output('remoteUrl', pr.html_url);
       ctx.output('pullRequestUrl', pr.html_url);
-      ctx.output('pullRequestNumber', pr.number ?? pr.index ?? pr.id);
+      ctx.output('pullRequestNumber', prIndex);
       ctx.output('branchName', input.branchName);
       ctx.output('targetBranchName', input.targetBranchName);
     },
