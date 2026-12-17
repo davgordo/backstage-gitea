@@ -9,7 +9,7 @@ including skeleton tree `36da933a88a386111c746b56c21533989288a560`.
 Use the entire tree. The seven Template specs read from GitHub matched source.
 The Gitea processor translates only opted-in Templates at ingestion.
 
-See the [final delivery and lifecycle record](delivery.md) and [tested RHDH manifest](qualification-plugins.yaml).
+See the [historical dual-provider delivery record](delivery.md), [stock discovery comparison](stock-discovery.md) and [current RHDH manifest](qualification-plugins.yaml).
 
 ## Installation contract
 
@@ -39,18 +39,14 @@ See the [final delivery and lifecycle record](delivery.md) and [tested RHDH mani
 
 | Module | Source | Tested package version | SHA-256 |
 |---|---|---|---|
-| Discovery | npm 0.1.10 + `273d90d3ed5af109b3e933ddcc07d0fd947ac6d2` | 0.1.10-rhdh.1.10.1.2.qual.273d90d | `97fe50955a474ea91ee230746dce8b2d5568181a1c0e8eb7d929dd5334f6e95e` |
-| Scaffolder (historical) | `c47082927a956c1d4efa66b41e744d61fa46b9a2` | 0.2.19-rhdh.1.10.1.9.qual.c470829 | `300f0dfa04df07032aaab6848afaec4597f51348c6db86597497c7980edb6244` |
-| Scaffolder (final) | `65c297e8b94ef585071c4f47f2e5f5577da41a7c` | 0.2.19-rhdh.1.10.1.10.qual.65c297e | `dd11bfc9a73c122f4d2cefd4d68ca84246ff66985088070ff3b2b7620caa0f3f` |
+| Discovery | npm `@backstage/plugin-catalog-backend-module-gitea@0.1.10` | 0.1.10-rhdh.1.10.1.1 | `2127ffdd80c4a69275352d76412a5f56419196d0ea219bd098f08caec946d466` |
+| Scaffolder | `2340d1cd01c926e18413436d69ed7d1fbcf9217d` | 0.2.19-rhdh.1.10.1.11.qual.2340d1c | `26e2c762384804c0da98cfa16914fea6596624d6a455473feacfdf666043fe64` |
 | Compatibility | `b4ecbb2ac7a4c0340a4a94ef63992154eb0e462a` | 0.1.0-rhdh.1.10.1.3 | `16a875ae66646100496f121db10c417919b4d9a2b78e5bab0a202a347bc63f7b` |
 
-The two qualification tarballs use the existing Gitea generic registry
-`/api/packages/nusun/generic/<name>/<version>/<name>-<version>.tgz`,
-with names `nusun-plugin-catalog-backend-module-gitea-dynamic` and
-`nusun-plugin-scaffolder-backend-module-gitea-dynamic`. The unchanged
-compatibility tarball is linked from the packaging README. Check each download
-against the recorded digest. Use the base64 SHA-256 integrity in the RHDH
-dynamic plugin manifest. Standard publishing uses the npm registry.
+The lab serves the unchanged discovery and compatibility packages from its
+npm registry and the Scaffolder prerelease from its generic registry. Use
+the URLs and base64 SHA-256 integrities in the manifest. The [earlier package
+ledger](https://github.com/davgordo/backstage-gitea/blob/42c0e3e39ae54c1b77e621fee66ce263f9e9ce61/rhdh-packaging/catalog/qualification.md) identifies the separate delivery run.
 
 Example application config follows. Repeat the provider entry with a unique
 key for each organization needed for recovery, including the organization
@@ -94,22 +90,19 @@ checks file existence against the repository's default branch before emitting
 the configured branch URL. Align these branches and use a relative discovery
 path. Review which repositories are readable before enabling an organization.
 
-The packaged provider keeps the upstream scan, provider name and full
-snapshots. Each URL Location now has the exact `url:<target>` conflict key
-used by Backstage registration. A saved location can exist independently of
-the provider reference. Outside discovery the location store supplies the
-root. In the tested backend an overlapping full scan took ownership, in
-either arrival order, including a static root at the same URL. Different
-sources claiming the same entity still conflict. Use one URL and branch.
-Avoid competing definitions at independent URLs.
+Upstream discovery uses a provider key. Saved and configured URLs use a
+URL key. At the same generated Location the existing root can keep its
+source and emit a conflict at each scan. First registration can still save
+the URL, return the entity and support normal refresh. Inspect `locations`,
+`refresh_state.location_key` and `refresh_state_references` read-only when
+diagnosing ownership. Check the actual finalized definition and relations.
+Use kind, namespace and name across recovery. A UID can change.
 
-Inspect `locations`, `refresh_state.location_key`, and the source and target
-references in `refresh_state_references` in a read-only diagnostic session
-if ownership is unclear. Verify both the root and finalized children. Old
-provider-owned roots can be pruned and recreated on first scan after upgrade.
-Record references before upgrading and allow processing to finish. Treat UIDs
-as disposable during migration and disaster recovery. Maintain a backup of the
-previous plugin pins and restore them together for rollback.
+Prefer a single source URL and branch. Static template bootstrap can coexist
+with organization discovery. Removing just that redundant static URL leaves
+recovery to discovery on the next scan. This assumes the integration can
+read the template repository. An organization scan can include archives.
+Archiving is insufficient for retirement.
 
 If a task fails, inspect task events, repository contents, the actual branch,
 the location store and processing errors. A 400 after a successful save can
@@ -117,11 +110,11 @@ leave a location. Fix the descriptor in Git, check relative references and
 allow refresh. Repeating registration can return 409. Register only if the
 exact location is missing. Do not rerun publication over an existing repo.
 An empty catalog requires explicit discovery coverage or restored static
-locations. Removing a registration alone leaves a discovered source. To
+locations. Removing a saved root can briefly remove the entity before an eligible\ndiscovery source reconstructs it. To
 decommission, remove saved and static roots and retire the descriptor from
 discovery. Verify absence after a complete scan and processing cycle.
 
-## First qualification on 17 December 2026, before the installation change
+## Historical qualification before the GitHub installation change\n\nThe packaged discovery rows below used the earlier URL-key adapter.\nThe [follow-up](stock-discovery.md) explains its removal.
 
 The disposable backend used the same RHDH image as the portal, separate
 SQLite stores, and real catalog and Scaffolder plugins. The normal portal
@@ -140,7 +133,7 @@ that environment.
 | Partial save | Task `ce1ebbb6-be40-4100-9bab-26a403d18cd0` returned 400 on a missing descriptor. Its saved URL survived. Adding the file created the Resource automatically. |
 | Refresh and recovery | A merged API descriptor and referenced specification update appeared under the original API UID. A fresh store with only organization discovery reconstructed 14 repository roots and all seven Templates. |
 | PR update | Two open branches reproduced PATCH of a global ID from the wrong result. Updated package task `6a8a6a17-6009-46dc-acc4-a0f507760a7e` updated PR 1 and preserved PR 2. Dynamic loader repeat `0a6e5934-a2ff-4f31-aa1d-cef91dbbc43f` agreed. The CF-IDP paths use create mode. |
-| Gitea actions | The final packages executed all five creation templates, selecting only the requested repository and PR directories. They created protected main branches and team grants. Activation also created the expected PR. Delivery testing used a separate set of repositories created with the preceding Scaffolder and the same template tree. |
+| Gitea actions | The earlier packages executed all five creation templates, selecting only the requested repository and PR directories. They created protected main branches and team grants. Activation also created the expected PR. Delivery testing used a separate set of repositories created with the preceding Scaffolder and the same template tree. |
 
 ## Optional protected push team
 
@@ -181,7 +174,7 @@ Python 3.14.10 and zlib-ng 1.3.1 in compatibility mode. The script checks
 out the pinned code, uses npm ci with legacy peer resolution and lifecycle
 scripts disabled, runs both module test suites and builds plus the discovery
 tests, checks the upstream tarball and compares all three resulting SHA-256
-values. It restores the compatibility archive's original file modes and gzip
+values. It restores the original npm archives' file modes and gzip
 encoding. A different compressor can change integrity even with identical tar
 contents. Keep the exact registry bytes for installation. No registry writes
 or secrets are needed. The original Scaffolder build used a no-save install

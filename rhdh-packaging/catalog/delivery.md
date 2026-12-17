@@ -1,5 +1,7 @@
 # Dual-provider qualification on 17 December 2026
 
+This historical pair used adapted discovery `.2.qual.273d90d` and Scaffolder `.10.qual.65c297e` on Gitea. See the [stock catalog follow-up](stock-discovery.md) for the separate package decision.
+
 ## Reproduction boundary
 
 The [candidate templates](https://github.com/contract-first-idp/software-templates/pull/73)
@@ -9,7 +11,7 @@ at `cbd0e6b53d47fa10d580b18736bc2e012a0f4c6c` were mirrored without edits.
 Git trees were `3e3547b40a0f615bbe10bcc761aba078ed909b7d` and
 `7be3ccfa572d9dc41d25c8bc8533d71aa81adce7`. All seven GitHub Template specs
 matched source including the original GitHub actions. Gitea loaded the
-[three verified packages](qualification-plugins.yaml) via RHDH dynamic
+[three verified packages](https://github.com/davgordo/backstage-gitea/blob/42c0e3e39ae54c1b77e621fee66ce263f9e9ce61/rhdh-packaging/catalog/qualification-plugins.yaml) via RHDH dynamic
 feature discovery. Only its processor adapted the templates. Shared skeleton
 tree `36da933a88a386111c746b56c21533989288a560` was identical.
 
@@ -32,7 +34,7 @@ Tack mission performance.
 - Registration 0fefae25 imported the pinned GitHub root outside discovery. Native System bd6a9c24, API a462221a, Resource 4326fce6 and Component c379245d registered the generated descriptors. Resource wiring stopped at the inspected PR. API description and relative specification refreshed together under UID 3221a953-9bd0-4d2a-86d9-1bfbcf6b0e8c.
 - A clean GitHub provider store with only a bootstrap row recovered the tenant descriptors on main. Discovery uses /blob/ roots and explicit registration /tree/ roots. Both arrival orders finalized the entity. Discovery-first registration saved a row and repeat returned 409. A shared static /blob/ target and discovery emitted conflict warnings. Excluding the static target from discovery eliminated them. Removing the two explicit URLs left discovery in control and the entities reappeared with new UIDs. Reference entities by kind, namespace and name.
 - A missing GitHub descriptor caused task 6a491d56 to return 400 with the URL saved. Repeat b74f4ed4 returned 409. Adding the file at 23808ac1 restored the Resource. Inspect saved locations before any retry.
-- Gitea Domain 34361745, System f9080bc6, API b7ae197c and Component 9a4f5a28 used the final packages. A configured test publisher advanced protected System main. Contributor push and publisher Domain push were denied. This made the original System PR stale. Updating its branch and checking its one-file diff restored eligibility. The earlier [Resource, ownership, recovery and removal checks](qualification.md) used the same catalog code. The only subsequent execution change was opt-in publication of scoped protected push teams.
+- Gitea Domain 34361745, System f9080bc6, API b7ae197c and Component 9a4f5a28 used the packages above. A configured test publisher advanced protected System main. Contributor push and publisher Domain push were denied. This made the original System PR stale. Updating its branch and checking its one-file diff restored eligibility. The earlier [Resource, ownership, recovery and removal checks](https://github.com/davgordo/backstage-gitea/blob/42c0e3e39ae54c1b77e621fee66ce263f9e9ce61/rhdh-packaging/catalog/qualification.md) used the same catalog code. The only subsequent execution change was opt-in publication of scoped protected push teams.
 
 ## Delivery receipts
 
@@ -42,7 +44,7 @@ The initial listener may not exist for the authoring push. Both fixtures
 recorded early failures before the initial GitOps publication. Real main
 and release deliveries below were observed after listener readiness.
 
-| Evidence | Native GitHub | Gitea with final dynamic packages |
+| Evidence | Native GitHub | Gitea with the delivery packages |
 | --- | --- | --- |
 | Contract main | d380c7a1, then 0189ac907e48ad86db1b8150677192ab2c67991c | 8e11ef6c4893b5eff3cd363db55d859080ea15c1 |
 | Publication | Initial ribbon-api-initial-9w2kj. Update push 3860156007653048320 ran ribbon-api-7qzlz. Tag push 3860156162523537408 ran ribbon-api-nwmv9 | Initial ribbon-api-initial-hc6qn. Tag push 1307 and create 1308 led to one ribbon-api-nlhdl |

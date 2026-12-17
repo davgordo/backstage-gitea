@@ -15,7 +15,7 @@ LOCAL_COMPAT_DIR="$PROJECT_ROOT/catalog-backend-module-gitea-github-compat"
 
 CATALOG_SOURCE="@backstage/plugin-catalog-backend-module-gitea"
 CATALOG_SOURCE_VERSION="0.1.10"
-CATALOG_VERSION="0.1.10-rhdh.1.10.1.2"
+CATALOG_VERSION="0.1.10-rhdh.1.10.1.1"
 
 if [ -f "$PROJECT_ROOT/.env" ]; then
   set -a

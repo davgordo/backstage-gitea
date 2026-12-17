@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import fs from 'node:fs';
-import path from 'node:path';
 
 const [packageJsonPath, packageName, packageVersion, registry] =
   process.argv.slice(2);
@@ -43,19 +42,6 @@ for (const [name, version] of Object.entries(packageJson.dependencies ?? {})) {
 
 if (Object.keys(packageJson.dependencies ?? {}).length === 0) {
   delete packageJson.dependencies;
-}
-
-if (packageName.endsWith('/plugin-catalog-backend-module-gitea-dynamic')) {
-  for (const file of ['locationKeys.cjs', 'rhdh.cjs']) {
-    fs.copyFileSync(
-      new URL(`../catalog/${file}`, import.meta.url),
-      path.join(path.dirname(packageJsonPath), 'dist', file),
-    );
-  }
-  packageJson.peerDependencies['@backstage/catalog-model'] = '^1.7.7';
-  packageJson.main = './dist/rhdh.cjs';
-  packageJson.exports['.'].require = packageJson.main;
-  packageJson.exports['.'].default = packageJson.main;
 }
 
 fs.writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
